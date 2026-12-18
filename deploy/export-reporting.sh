@@ -7,9 +7,14 @@
 # Amazon Athena connector. Reporter contact details and staff usernames never leave the host.
 set -euo pipefail
 
+#
+# Local mode (no AWS): writes the same files to a folder that Tableau's JSON connector can open.
+#   PARKOPS_DB=src/ParkOps.Api/parkops.dev.db REPORTING_OUT_DIR=./reporting-out deploy/export-reporting.sh
 APP_DIR=/opt/parkops
-DB="$APP_DIR/data/parkops.db"
-BUCKET="$(cat "$APP_DIR/reporting-bucket")"
+DB="${PARKOPS_DB:-$APP_DIR/data/parkops.db}"
+OUT_DIR="${REPORTING_OUT_DIR:-}"
+BUCKET=""
+[[ -n "$OUT_DIR" ]] || BUCKET="$(cat "$APP_DIR/reporting-bucket")"
 DT="${1:-$(date -u +%Y-%m-%d)}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
@@ -66,6 +71,12 @@ SQL
 
 for t in service_requests request_events; do
   rows=$(wc -l < "$TMP/$t.json" | tr -d ' ')
+  if [[ -n "$OUT_DIR" ]]; then
+    mkdir -p "$OUT_DIR"
+    cp "$TMP/$t.json" "$OUT_DIR/$t.json"
+    echo "exported $rows rows to $OUT_DIR/$t.json"
+    continue
+  fi
   gzip -9 "$TMP/$t.json"
   aws s3 cp --only-show-errors --sse AES256 "$TMP/$t.json.gz" "s3://$BUCKET/$t/dt=$DT/$t.json.gz"
   echo "exported $rows rows to s3://$BUCKET/$t/dt=$DT/"
