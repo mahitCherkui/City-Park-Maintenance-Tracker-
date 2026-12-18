@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using ParkOps.Api.Data;
@@ -10,7 +11,7 @@ namespace ParkOps.Api.Services;
 /// within a small radius, reported recently. Uses an indexed bounding-box query
 /// and then an exact haversine check.
 /// </summary>
-public sealed class DuplicateDetector(ParkOpsDbContext db, IOptions<DuplicateDetectionOptions> options, TimeProvider clock)
+public sealed class DuplicateDetector(ParkOpsDbContext db, IOptions<DuplicateDetectionOptions> options, [FromKeyedServices(Clocks.Domain)] TimeProvider clock)
 {
     private readonly DuplicateDetectionOptions _o = options.Value;
 

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using ParkOps.Api.Data;
@@ -12,7 +13,7 @@ namespace ParkOps.Api.Services;
 public sealed class SlaMonitorService(
     IServiceScopeFactory scopes,
     IOptions<SlaOptions> options,
-    TimeProvider clock,
+    [FromKeyedServices(Clocks.Domain)] TimeProvider clock,
     ILogger<SlaMonitorService> logger) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)

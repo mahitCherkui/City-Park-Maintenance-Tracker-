@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
 using ParkOps.Api.Contracts;
 using ParkOps.Api.Data;
@@ -5,7 +6,7 @@ using ParkOps.Api.Domain;
 
 namespace ParkOps.Api.Services;
 
-public sealed class AnalyticsService(ParkOpsDbContext db, DispatchClient dispatcher, TimeProvider clock, ILogger<AnalyticsService> logger)
+public sealed class AnalyticsService(ParkOpsDbContext db, DispatchClient dispatcher, [FromKeyedServices(Clocks.Domain)] TimeProvider clock, ILogger<AnalyticsService> logger)
 {
     public async Task<AnalyticsSummaryDto> SummaryAsync(CancellationToken ct)
     {

@@ -39,6 +39,7 @@ builder.Services.AddDbContext<ParkOpsDbContext>(o =>
 
 // ---- Domain services -----------------------------------------------------------------------
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddKeyedSingleton(Clocks.Domain, TimeProvider.System);
 builder.Services.AddMemoryCache();
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ParkLocator>();
@@ -99,6 +100,7 @@ builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     var permits = builder.Configuration.GetValue("RateLimiting:SubmitPerMinute", 10);
+    var loginPermits = builder.Configuration.GetValue("RateLimiting:LoginPerMinute", 5);
     o.AddPolicy(PublicEndpoints.SubmitRateLimitPolicy, http => RateLimitPartition.GetSlidingWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new SlidingWindowRateLimiterOptions
@@ -110,7 +112,7 @@ builder.Services.AddRateLimiter(o =>
         }));
     o.AddPolicy(AuthEndpoints.LoginRateLimitPolicy, http => RateLimitPartition.GetFixedWindowLimiter(
         http.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = loginPermits, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
 });
 
 // ---- AuthN / AuthZ -------------------------------------------------------------------------
@@ -136,7 +138,7 @@ builder.Services.AddAuthorizationBuilder()
 // ---- Health --------------------------------------------------------------------------------
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<ParkOpsDbContext>("database", tags: ["ready"])
-    .AddCheck<DispatcherHealthCheck>("dispatcher", failureStatus: HealthStatus.Degraded, tags: ["ready"]);
+    .AddCheck<DispatcherHealthCheck>("dispatcher", failureStatus: HealthStatus.Degraded, tags: ["ready"], timeout: TimeSpan.FromSeconds(3));
 
 var app = builder.Build();
 

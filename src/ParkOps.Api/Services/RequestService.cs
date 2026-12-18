@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
 using ParkOps.Api.Contracts;
 using ParkOps.Api.Data;
@@ -12,7 +13,7 @@ public sealed class RequestService(
     ParkLocator parks,
     DuplicateDetector duplicates,
     SlaPolicy sla,
-    TimeProvider clock,
+    [FromKeyedServices(Clocks.Domain)] TimeProvider clock,
     ILogger<RequestService> logger)
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;

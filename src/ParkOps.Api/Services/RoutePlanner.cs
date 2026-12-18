@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using ParkOps.Api.Contracts;
@@ -16,7 +17,7 @@ public sealed class RoutePlanner(
     ParkOpsDbContext db,
     DispatchClient dispatcher,
     IOptions<DispatcherOptions> options,
-    TimeProvider clock,
+    [FromKeyedServices(Clocks.Domain)] TimeProvider clock,
     ILogger<RoutePlanner> logger)
 {
     private readonly DispatcherOptions _o = options.Value;

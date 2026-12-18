@@ -11,7 +11,7 @@ using ParkOps.Api.Domain;
 
 namespace ParkOps.Api.Services;
 
-public sealed class TokenService(ParkOpsDbContext db, IOptions<JwtOptions> options, TimeProvider clock)
+public sealed class TokenService(ParkOpsDbContext db, IOptions<JwtOptions> options)
 {
     public const string CrewClaim = "crew_id";
     private static readonly PasswordHasher<StaffUser> Hasher = new();
@@ -35,7 +35,8 @@ public sealed class TokenService(ParkOpsDbContext db, IOptions<JwtOptions> optio
             await db.SaveChangesAsync(ct);
         }
 
-        var now = clock.GetUtcNow().UtcDateTime;
+        // Token lifetimes are validated by JwtBearer against the wall clock, so mint them with it too.
+        var now = DateTime.UtcNow;
         var expires = now.Add(_o.Lifetime);
         var claims = new List<Claim>
         {

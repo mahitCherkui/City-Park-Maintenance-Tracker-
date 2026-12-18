@@ -13,12 +13,12 @@ import (
 // an SLA is penalised in proportion to priority, and a small completion-time term pulls
 // high-priority work earlier in the day even when nothing is due.
 const (
-	latePenaltyPerMinute  = 4.0
-	completionWeight      = 0.002
-	improvementEpsilon    = 1e-6
-	maxImprovementRounds  = 60
-	reasonExceedsShift    = "exceeds_shift"
-	algorithmName         = "priority-insertion+2opt+relocate"
+	latePenaltyPerMinute = 4.0
+	completionWeight     = 0.002
+	improvementEpsilon   = 1e-6
+	maxImprovementRounds = 60
+	reasonExceedsShift   = "exceeds_shift"
+	algorithmName        = "priority-insertion+2opt+relocate"
 )
 
 // optimizer holds the precomputed problem for a single request.
