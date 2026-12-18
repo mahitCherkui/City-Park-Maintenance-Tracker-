@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ParkOps Staff Console</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header class="top">
+    <h1>ParkOps · Staff console</h1>
+    <div class="row"><span id="who"></span><button class="secondary hidden" id="logout">Sign out</button></div>
+  </header>
+
+  <main>
+    <form class="panel" id="login" style="max-width:380px;margin:40px auto">
+      <h2>Staff sign in</h2>
+      <label for="user">Username</label><input id="user" autocomplete="username" required>
+      <label for="pass">Password</label><input id="pass" type="password" autocomplete="current-password" required>
+      <div class="row" style="margin-top:12px"><button type="submit">Sign in</button></div>
+    </form>
+
+    <div id="app" class="grid hidden">
+      <section class="kpis" id="kpis"></section>
+
+      <section class="grid side">
+        <div class="panel">
+          <h2>Work queue</h2>
+          <div class="row" style="margin-bottom:8px">
+              <select id="fStatus" aria-label="Status filter" style="width:auto"><option value="">All open</option></select>
+              <select id="fCategory" aria-label="Category filter" style="width:auto"><option value="">All categories</option></select>
+            <label class="row" style="margin:0"><input type="checkbox" id="fBreached" style="width:auto"> SLA breached</label>
+          </div>
+          <table>
+            <thead><tr><th>Prio</th><th>Issue</th><th>Park</th><th>Status</th><th>Due</th></tr></thead>
+            <tbody id="queue"></tbody>
+          </table>
+          <p class="muted" id="queueMeta"></p>
+        </div>
+
+        <div class="panel" id="detail">
+          <h2>Request detail</h2>
+          <p class="muted">Select a request from the queue.</p>
+        </div>
+      </section>
+
+      <section class="grid two">
+        <div class="panel">
+          <div class="row" style="justify-content:space-between">
+            <h2>Crew route for the day</h2>
+            <div class="row"><select id="crew" aria-label="Crew"></select><button id="plan" class="secondary">Plan route</button></div>
+          </div>
+          <div id="routeMap" class="map"></div>
+          <p id="routeSummary" class="muted"></p>
+          <ol id="routeList" class="muted"></ol>
+          <p id="routeDeferred" class="muted"></p>
+        </div>
+        <div class="panel">
+          <div class="row" style="justify-content:space-between">
+            <h2>Hotspots (last 90 days)</h2>
+            <button id="hot" class="secondary">Refresh</button>
+          </div>
+          <div id="hotMap" class="map"></div>
+          <p class="muted" id="hotMeta"></p>
+        </div>
+      </section>
+    </div>
+  </main>
+  <div class="toast" id="toast"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="/common.js"></script>
+  <script src="/staff.js"></script>
+</body>
+</html>

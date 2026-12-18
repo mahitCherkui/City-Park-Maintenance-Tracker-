@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Report a Park Issue · Riverton Parks</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Riverton Parks · Report an issue</h1>
+    <a href="/staff.html">Staff sign in</a>
+  </header>
+  <main class="grid side">
+    <section class="panel">
+      <h2>1. Tap the map where the problem is</h2>
+      <div id="map" class="map tall" role="application" aria-label="Map: click to place the report location"></div>
+      <p class="muted" id="where">No location selected yet. <button class="secondary" id="locate" type="button">Use my location</button></p>
+    </section>
+
+    <section class="grid">
+      <form class="panel" id="report">
+        <h2>2. Tell us what's wrong</h2>
+        <label for="category">Type of problem</label>
+        <select id="category" required></select>
+        <label for="description">Description</label>
+        <textarea id="description" required minlength="10" maxlength="2000" placeholder="e.g. The swing chain on the toddler swings is snapped"></textarea>
+        <label class="check"><input type="checkbox" id="hazard"> This is a safety hazard (someone could get hurt)</label>
+        <label for="contact">Email or phone for updates (optional, never shown publicly)</label>
+        <input id="contact" maxlength="200" autocomplete="email">
+        <div class="row" style="margin-top:12px"><button id="submit" type="submit" disabled>Submit report</button></div>
+        <div id="result" class="result hidden" aria-live="polite"></div>
+      </form>
+
+      <form class="panel" id="track">
+        <h2>Check on a report</h2>
+        <div class="row"><input id="code" placeholder="PK-XXXXXXXX" style="flex:1" required><button type="submit">Track</button></div>
+        <div id="status" class="hidden" aria-live="polite"></div>
+      </form>
+    </section>
+  </main>
+  <div class="toast" id="toast"></div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+  <script src="/common.js"></script>
+  <script src="/resident.js"></script>
+</body>
+</html>
