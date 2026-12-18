@@ -1,0 +1,62 @@
+# Production stack on EC2. Images are pulled from ECR by tag; deploy.sh sets the tags.
+name: parkops
+
+services:
+  api:
+    image: ${API_IMAGE:?API_IMAGE is required}
+    env_file: /opt/parkops/api.env
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__ParkOps: Data Source=/data/parkops.db
+      Dispatcher__BaseUrl: http://dispatcher:8081
+    volumes:
+      - /opt/parkops/data:/data
+    depends_on:
+      dispatcher:
+        condition: service_healthy
+    restart: always
+    logging:
+      driver: awslogs
+      options:
+        awslogs-group: /parkops/api
+        awslogs-create-group: "false"
+        tag: "{{.Name}}"
+    deploy:
+      resources:
+        limits:
+          memory: 768m
+
+  dispatcher:
+    image: ${DISPATCHER_IMAGE:?DISPATCHER_IMAGE is required}
+    restart: always
+    logging:
+      driver: awslogs
+      options:
+        awslogs-group: /parkops/dispatcher
+        awslogs-create-group: "false"
+    deploy:
+      resources:
+        limits:
+          memory: 256m
+
+  caddy:
+    image: caddy:2.10-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    volumes:
+      - /opt/parkops/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    depends_on:
+      - api
+    restart: always
+    logging:
+      driver: awslogs
+      options:
+        awslogs-group: /parkops/caddy
+        awslogs-create-group: "false"
+
+volumes:
+  caddy-data:
