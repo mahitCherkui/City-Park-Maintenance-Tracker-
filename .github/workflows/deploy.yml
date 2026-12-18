@@ -1,0 +1,131 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing image tag (git SHA) to redeploy, e.g. for a rollback. Empty = build HEAD."
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false # never interrupt a deploy midway
+
+jobs:
+  ci:
+    if: ${{ !inputs.tag }}
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    name: Build and push images
+    needs: ci
+    # Skips cleanly until the AWS variables from `terraform output` are set on the repository.
+    if: ${{ !inputs.tag && vars.AWS_DEPLOY_ROLE_ARN != '' }}
+    runs-on: ubuntu-24.04
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: meta
+        run: echo "tag=${GITHUB_SHA::12}" >> "$GITHUB_OUTPUT"
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+      - uses: aws-actions/amazon-ecr-login@v2
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: src/ParkOps.Api/Dockerfile
+          push: true
+          tags: ${{ vars.ECR_REGISTRY }}/parkops-api:${{ steps.meta.outputs.tag }}
+          build-args: |
+            VERSION=${{ steps.meta.outputs.tag }}
+            COMMIT=${{ github.sha }}
+          provenance: false
+          cache-from: type=gha,scope=api
+      - uses: docker/build-push-action@v6
+        with:
+          context: services/dispatcher
+          push: true
+          tags: ${{ vars.ECR_REGISTRY }}/parkops-dispatcher:${{ steps.meta.outputs.tag }}
+          build-args: VERSION=${{ steps.meta.outputs.tag }}
+          provenance: false
+          cache-from: type=gha,scope=dispatcher
+
+  deploy:
+    name: Deploy to EC2
+    needs: publish
+    if: ${{ always() && vars.AWS_DEPLOY_ROLE_ARN != '' && (needs.publish.result == 'success' || inputs.tag) }}
+    runs-on: ubuntu-24.04
+    environment:
+      name: production
+      url: ${{ vars.PUBLIC_URL }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      TAG: ${{ inputs.tag || needs.publish.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Ship deploy bundle and roll out via SSM
+        id: ssm
+        run: |
+          set -euo pipefail
+          BUNDLE=$(tar -C deploy -czf - . | base64 -w0)
+          PARAMS=$(jq -n --arg b "$BUNDLE" --arg reg "${{ vars.ECR_REGISTRY }}" --arg tag "$TAG" '{commands: [
+            "set -euo pipefail",
+            "mkdir -p /opt/parkops && cd /opt/parkops",
+            ("echo " + $b + " | base64 -d | tar -xzf - -C /opt/parkops"),
+            "chmod +x /opt/parkops/*.sh",
+            ("/opt/parkops/deploy.sh " + $reg + " " + $tag)
+          ], executionTimeout: ["900"]}')
+          CMD_ID=$(aws ssm send-command \
+            --instance-ids "${{ vars.EC2_INSTANCE_ID }}" \
+            --document-name AWS-RunShellScript \
+            --comment "parkops deploy $TAG" \
+            --parameters "$PARAMS" \
+            --query Command.CommandId --output text)
+          echo "command_id=$CMD_ID" >> "$GITHUB_OUTPUT"
+
+          for _ in $(seq 1 90); do
+            STATUS=$(aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "${{ vars.EC2_INSTANCE_ID }}" --query Status --output text 2>/dev/null || echo Pending)
+            case "$STATUS" in
+              Success) break ;;
+              Failed|Cancelled|TimedOut) break ;;
+            esac
+            sleep 10
+          done
+
+          aws ssm get-command-invocation --command-id "$CMD_ID" --instance-id "${{ vars.EC2_INSTANCE_ID }}" \
+            --query '{status: Status, stdout: StandardOutputContent, stderr: StandardErrorContent}' --output json \
+            | jq -r '"status: \(.status)\n--- stdout ---\n\(.stdout)\n--- stderr ---\n\(.stderr)"'
+          [ "$STATUS" = "Success" ]
+
+      - name: Post-deploy health and smoke checks from outside
+        run: ./scripts/smoke-test.sh "${{ vars.PUBLIC_URL }}" --read-only
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Deploy ${{ job.status }}"
+            echo "- Tag: \`$TAG\`"
+            echo "- URL: ${{ vars.PUBLIC_URL }}"
+            echo "- Roll back: run this workflow with the previous tag (see docs/RUNBOOK.md)"
+          } >> "$GITHUB_STEP_SUMMARY"
