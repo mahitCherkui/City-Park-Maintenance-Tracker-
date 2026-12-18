@@ -1,0 +1,107 @@
+# Runbook
+
+On-call guide for ParkOps production. All host access is via **SSM Session Manager**:
+
+```bash
+aws ssm start-session --target "$(terraform -chdir=infra/terraform output -raw instance_id)"
+```
+
+```bash
+cd /opt/parkops && sudo docker compose -f docker-compose.prod.yml ps
+```
+
+Useful places: CloudWatch dashboard (`terraform output ops_dashboard_url`), log groups
+`/parkops/api`, `/parkops/dispatcher`, `/parkops/caddy`, GitHub Actions → Deploy run summary.
+
+---
+
+## 1. A deploy failed
+
+The pipeline already tried to roll back. Read the **"Ship deploy bundle and roll out via SSM"**
+step output; it contains `deploy.sh` logs and the last 80 API log lines.
+
+| Symptom in log | Likely cause | Action |
+|---|---|---|
+| `rollback to <tag> succeeded` | New release unhealthy; old one restored | Site is up. Fix forward on a branch; reproduce with `docker compose up` locally |
+| `Jwt:SigningKey must be at least 32 bytes` | SSM parameter missing/short | `aws ssm put-parameter --name /parkops/prod/jwt-signing-key --type SecureString --overwrite --value "$(openssl rand -hex 32)"`, then redeploy |
+| `unable to open database file` | `/opt/parkops/data` permissions | `sudo chown 1654:1654 /opt/parkops/data` |
+| `pull access denied` / `manifest unknown` | Image not pushed or wrong tag | Check ECR for the tag; re-run the Deploy workflow |
+| `no space left on device` | Old images/logs | `sudo docker system prune -af --filter until=72h` |
+| SSM step timed out | Host unreachable or SSM agent down | Check EC2 status checks; reboot via console if needed |
+| `CRITICAL: rollback ... also unhealthy` | Shared dependency broke (disk, DB, config) | Go to §2 |
+
+**Manual rollback** to any earlier image: Actions → Deploy → *Run workflow* → enter the
+12-char SHA tag of the last good release (listed in previous run summaries or ECR).
+
+## 2. Site is down / `/health/ready` failing
+
+1. `curl -s localhost/health/ready | jq` on the host: shows each dependency.
+   - `database: Unhealthy` → disk full (`df -h`), file permissions, or corruption (§4).
+   - `dispatcher: Degraded` → routing uses the fallback planner; residents are unaffected.
+     `docker compose restart dispatcher`; check `/parkops/dispatcher` logs.
+2. `docker compose ps`: any container restarting? `docker compose logs --tail=200 api`.
+3. Caddy errors about certificates → DNS for `site-address` must point at the Elastic IP;
+   ACME rate limits recover within an hour.
+4. Host itself unhealthy → the status-check alarms auto-reboot/recover. If not, stop/start the
+   instance (the EIP and root volume persist).
+
+## 3. Elevated errors or 5xx alarm
+
+CloudWatch Logs Insights on `/parkops/api`:
+
+```
+fields @timestamp, Message, Exception, Scopes.0.CorrelationId
+| filter LogLevel in ['Error','Critical']
+| sort @timestamp desc | limit 50
+```
+
+Take a `CorrelationId` and search `/parkops/dispatcher` for `correlation_id` to follow a
+request across services. Many `409 Conflict` responses are normal (concurrent staff edits) and
+do not alarm.
+
+## 4. Restore the database
+
+Backups: S3 `backup-bucket/sqlite/*.db.gz` nightly and before every deploy; daily EBS snapshots
+(7 days) as a second path.
+
+```bash
+cd /opt/parkops
+sudo docker compose -f docker-compose.prod.yml stop api
+aws s3 ls "s3://$(cat backup-bucket)/sqlite/" | tail
+aws s3 cp "s3://$(cat backup-bucket)/sqlite/<file>.db.gz" /tmp/restore.db.gz
+gunzip /tmp/restore.db.gz && sqlite3 /tmp/restore.db 'PRAGMA integrity_check;'   # must print ok
+sudo mv data/parkops.db "data/parkops.db.broken.$(date +%s)"; sudo rm -f data/parkops.db-wal data/parkops.db-shm
+sudo mv /tmp/restore.db data/parkops.db && sudo chown 1654:1654 data/parkops.db
+sudo docker compose -f docker-compose.prod.yml start api
+```
+
+Reports filed after the backup are lost; check CloudWatch logs for `New ... request` lines to
+re-enter them if needed.
+
+## 5. Rotate the JWT signing key
+
+Invalidates all staff sessions (they sign in again).
+
+```bash
+aws ssm put-parameter --name /parkops/prod/jwt-signing-key --type SecureString --overwrite --value "$(openssl rand -hex 32)"
+```
+
+Then re-run the latest Deploy (secrets are re-rendered on every deploy).
+
+## 6. Submission abuse / spam
+
+Per-IP limits return 429. For a sustained attack: tighten `RateLimiting__SubmitPerMinute` in
+`api.env` via the deploy script, or block at the security group / add AWS WAF in front.
+Supervisors can bulk-reject from the staff console.
+
+## 7. Tableau dashboards stale
+
+1. Host: `tail /var/log/parkops-reporting.log`. The export runs 02:45 UTC.
+2. Re-run manually: `sudo /opt/parkops/export-reporting.sh`.
+3. Athena: `SELECT max(dt) FROM service_requests` in the reporting workgroup.
+4. Tableau Cloud: check the extract refresh schedule (should be after 04:00 UTC).
+
+## 8. Escalation
+
+Parks IT on-call → platform owner. Safety-critical backlog (open hazards past SLA) is visible in
+the staff console KPI tiles and must be phoned to the Parks Operations duty supervisor.

@@ -1,0 +1,24 @@
+# Roadmap
+
+Ideas ranked by value to the parks department. Checked items are done.
+
+## Done
+- [x] Resident intake with geofencing, duplicate merging, priority and SLA
+- [x] Staff workflow with audit trail, roles, optimistic concurrency
+- [x] Go route optimizer and DBSCAN hotspots, with fallback planner
+- [x] Background SLA monitor
+- [x] Web UI for residents and staff
+- [x] Docker, Terraform (EC2/ECR/S3/IAM/OIDC/CloudWatch), CI/CD with rollback
+- [x] Tableau reporting lake (S3 → Glue → Athena)
+
+## Next
+- [ ] Photo attachments on reports (pre-signed S3 uploads, image size limits, EXIF stripping)
+- [ ] Resident notifications on status change (SES e-mail / SNS SMS) using the stored contact
+- [ ] EF Core migrations instead of `EnsureCreated`, with a migration step in deploy
+- [ ] Multi-crew assignment: auto-suggest the best crew by skills, load and distance
+- [ ] Preventive maintenance schedules (recurring work orders per asset)
+- [ ] Asset registry (benches, lights, play structures) with failure history
+- [ ] OpenTelemetry traces across API → dispatcher
+- [ ] Load test (k6) for storm-morning intake bursts
+- [ ] Postgres + ALB + second instance for high availability (see ARCHITECTURE scaling path)
+- [ ] Accessibility audit (WCAG 2.2 AA) and Spanish translation of the resident page
