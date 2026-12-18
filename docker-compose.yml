@@ -1,0 +1,42 @@
+# Local development stack: `docker compose up --build`, then open http://localhost:8080
+name: parkops
+
+services:
+  api:
+    build:
+      context: .
+      dockerfile: src/ParkOps.Api/Dockerfile
+    image: ${API_IMAGE:-parkops-api:local}
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      ConnectionStrings__ParkOps: Data Source=/data/parkops.db
+      Dispatcher__BaseUrl: http://dispatcher:8081
+      Jwt__SigningKey: ${JWT_SIGNING_KEY:-local-compose-signing-key-change-me-0123456789}
+      Seed__StaffPassword: ${SEED_STAFF_PASSWORD:-ParkOps!Dev2026}
+    volumes:
+      - api-data:/data
+    depends_on:
+      dispatcher:
+        condition: service_healthy
+    restart: unless-stopped
+
+  dispatcher:
+    build:
+      context: services/dispatcher
+    image: ${DISPATCHER_IMAGE:-parkops-dispatcher:local}
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "8080:80"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+    environment:
+      SITE_ADDRESS: ":80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  api-data:
