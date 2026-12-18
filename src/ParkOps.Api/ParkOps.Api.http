@@ -1,0 +1,28 @@
+@host = http://localhost:5080
+
+### Report an issue
+POST {{host}}/api/requests
+Content-Type: application/json
+
+{
+  "category": "BrokenPlayEquipment",
+  "description": "Swing chain snapped on the toddler swing set",
+  "latitude": 40.0215,
+  "longitude": -105.2625,
+  "isSafetyHazard": true
+}
+
+### Staff login
+# @name login
+POST {{host}}/api/auth/token
+Content-Type: application/json
+
+{ "username": "supervisor", "password": "ParkOps!Dev2026" }
+
+### Work queue
+GET {{host}}/api/staff/requests
+Authorization: Bearer {{login.response.body.accessToken}}
+
+### Analytics
+GET {{host}}/api/staff/analytics/summary
+Authorization: Bearer {{login.response.body.accessToken}}

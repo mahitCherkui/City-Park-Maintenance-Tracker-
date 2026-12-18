@@ -1,0 +1,91 @@
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using ParkOps.Api.Domain;
+
+namespace ParkOps.Api.Data;
+
+/// <summary>
+/// Seeds reference data (parks, crews) and, when a bootstrap password is configured,
+/// initial staff accounts. Idempotent: safe to run on every start.
+/// </summary>
+public static class DbSeeder
+{
+    public static async Task SeedAsync(ParkOpsDbContext db, IConfiguration config, ILogger logger, CancellationToken ct = default)
+    {
+        if (!await db.Parks.AnyAsync(ct))
+        {
+            db.Parks.AddRange(SeedParks());
+            logger.LogInformation("Seeded parks");
+        }
+
+        if (!await db.Crews.AnyAsync(ct))
+        {
+            db.Crews.AddRange(
+                new Crew
+                {
+                    Name = "North Grounds Crew",
+                    Skills = new HashSet<IssueCategory> { IssueCategory.Litter, IssueCategory.Vegetation, IssueCategory.Irrigation, IssueCategory.Graffiti, IssueCategory.Other },
+                    DepotLatitude = 40.0180, DepotLongitude = -105.2760, ShiftMinutes = 480
+                },
+                new Crew
+                {
+                    Name = "Facilities & Electrical",
+                    Skills = new HashSet<IssueCategory> { IssueCategory.Lighting, IssueCategory.Restroom, IssueCategory.BrokenPlayEquipment, IssueCategory.Vandalism },
+                    DepotLatitude = 40.0090, DepotLongitude = -105.2720, ShiftMinutes = 480
+                },
+                new Crew
+                {
+                    Name = "Forestry & Trails",
+                    Skills = new HashSet<IssueCategory> { IssueCategory.FallenTree, IssueCategory.TrailDamage, IssueCategory.Vegetation },
+                    DepotLatitude = 40.0310, DepotLongitude = -105.2800, ShiftMinutes = 600
+                });
+            logger.LogInformation("Seeded crews");
+        }
+        await db.SaveChangesAsync(ct);
+
+        var bootstrapPassword = config["Seed:StaffPassword"];
+        if (!string.IsNullOrWhiteSpace(bootstrapPassword) && !await db.StaffUsers.AnyAsync(ct))
+        {
+            var hasher = new PasswordHasher<StaffUser>();
+            var facilities = await db.Crews.FirstAsync(c => c.Name == "Facilities & Electrical", ct);
+            var users = new[]
+            {
+                new StaffUser { Username = "supervisor", DisplayName = "Parks Supervisor", Role = StaffRoles.Supervisor },
+                new StaffUser { Username = "tech", DisplayName = "Field Technician", Role = StaffRoles.Staff, CrewId = facilities.Id },
+            };
+            foreach (var u in users)
+            {
+                u.PasswordHash = hasher.HashPassword(u, bootstrapPassword);
+            }
+            db.StaffUsers.AddRange(users);
+            await db.SaveChangesAsync(ct);
+            logger.LogWarning("Bootstrapped staff accounts from Seed:StaffPassword. Rotate these credentials.");
+        }
+    }
+
+    // Fictional city of Riverton. Polygons are [lat, lon] rings.
+    private static IEnumerable<Park> SeedParks() =>
+    [
+        new Park
+        {
+            Name = "Riverside Park", District = "Downtown", AreaAcres = 52.4,
+            Boundary = [new(40.0150, -105.2800), new(40.0150, -105.2700), new(40.0100, -105.2700), new(40.0100, -105.2800)]
+        },
+        new Park
+        {
+            Name = "Oak Hollow Playground", District = "Northside", AreaAcres = 6.1,
+            Boundary = [new(40.0230, -105.2650), new(40.0230, -105.2600), new(40.0200, -105.2600), new(40.0200, -105.2650)]
+        },
+        new Park
+        {
+            Name = "Summit Trail Greenway", District = "Foothills", AreaAcres = 118.0,
+            Boundary = [new(40.0320, -105.3000), new(40.0320, -105.2500), new(40.0300, -105.2500), new(40.0300, -105.3000)]
+        },
+        new Park
+        {
+            Name = "Civic Commons", District = "Downtown", AreaAcres = 9.8,
+            // L-shaped to exercise the point-in-polygon logic.
+            Boundary = [new(40.0080, -105.2750), new(40.0080, -105.2700), new(40.0065, -105.2700), new(40.0065, -105.2725), new(40.0050, -105.2725), new(40.0050, -105.2750)]
+        },
+    ];
+}

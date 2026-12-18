@@ -1,0 +1,28 @@
+# .NET
+bin/
+obj/
+*.user
+*.db
+*.db-shm
+*.db-wal
+TestResults/
+coverage*/
+
+# Go
+services/dispatcher/bin/
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+terraform.tfvars
+.terraform.lock.hcl.bak
+
+# Editors / OS
+.vs/
+.vscode/
+.idea/
+.DS_Store
+.env
