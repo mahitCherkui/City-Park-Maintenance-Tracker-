@@ -1,0 +1,36 @@
+#!/bin/bash
+# First-boot provisioning for the ParkOps host (Amazon Linux 2023).
+# Application files (compose, Caddyfile, scripts) are shipped by each deploy, not baked here.
+set -euxo pipefail
+
+dnf -y update
+dnf -y install docker sqlite cronie jq
+systemctl enable --now docker crond
+
+# Docker Compose v2 plugin.
+COMPOSE_VERSION=v2.32.4
+mkdir -p /usr/local/lib/docker/cli-plugins
+curl -fsSL "https://github.com/docker/compose/releases/download/$${COMPOSE_VERSION}/docker-compose-linux-x86_64" \
+  -o /usr/local/lib/docker/cli-plugins/docker-compose
+chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+
+# Rotate container logs locally too, in case CloudWatch is unreachable.
+cat > /etc/docker/daemon.json <<'JSON'
+{ "log-opts": { "max-size": "20m", "max-file": "5" }, "live-restore": true }
+JSON
+systemctl restart docker
+
+mkdir -p /opt/parkops/data
+# The API container runs as UID 1654 ($APP_UID in the .NET images).
+chown 1654:1654 /opt/parkops/data
+echo "${ssm_prefix}"       > /opt/parkops/ssm-prefix
+echo "${backup_bucket}"    > /opt/parkops/backup-bucket
+echo "${reporting_bucket}" > /opt/parkops/reporting-bucket
+echo "${site_address}"     > /opt/parkops/site-address
+
+cat > /etc/cron.d/parkops <<'CRON'
+SHELL=/bin/bash
+PATH=/usr/local/bin:/usr/bin:/bin
+15 2 * * * root /opt/parkops/backup.sh nightly >> /var/log/parkops-backup.log 2>&1
+45 2 * * * root /opt/parkops/export-reporting.sh >> /var/log/parkops-reporting.log 2>&1
+CRON

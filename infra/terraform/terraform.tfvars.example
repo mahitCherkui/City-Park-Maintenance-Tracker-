@@ -1,0 +1,6 @@
+region            = "us-west-2"
+environment       = "prod"
+instance_type     = "t3.small"
+site_address      = "parks.example.gov" # or ":80" until DNS is ready
+alarm_email       = "parks-oncall@example.gov"
+github_repository = "mahitCherkui/City-Park-Maintenance-Tracker-"
