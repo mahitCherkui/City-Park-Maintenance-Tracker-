@@ -1,0 +1,129 @@
+@page "/schedules"
+@inject ApiClient Api
+
+<PageTitle>Preventive maintenance · ParkOps</PageTitle>
+
+<div class="heading">
+    <h2>Preventive maintenance</h2>
+    <button class="primary" @onclick="GenerateAsync" disabled="@_busy">Generate due work now</button>
+</div>
+<ErrorBanner Message="@_error" Retry="LoadAsync" />
+@if (_notice is not null) { <div class="banner ok" role="status">@_notice</div> }
+
+<div class="grid side">
+    <section class="panel">
+        <table>
+            <thead><tr><th>Schedule</th><th>Park</th><th class="num">Every</th><th>Next due</th><th class="num">Skipped</th><th>Active</th></tr></thead>
+            <tbody>
+                @foreach (var s in _schedules)
+                {
+                    var overdue = s.Active && s.NextDueUtc < DateTime.UtcNow;
+                    <tr class="@(s.Active ? "" : "inactive")">
+                        <td><b>@s.Title</b><div class="muted small">@Categories.Humanize(s.Category)</div></td>
+                        <td>@s.ParkName</td>
+                        <td class="num">@s.IntervalDays d</td>
+                        <td class="@(overdue ? "bad" : "")">@s.NextDueUtc.ToLocalTime().ToString("ddd MMM d")@(overdue ? " (overdue)" : "")</td>
+                        <td class="num" title="Cycles skipped because the previous work order was still open">@s.SkippedCount</td>
+                        <td><input type="checkbox" checked="@s.Active" aria-label="@($"Active: {s.Title}")" @onchange="e => ToggleAsync(s, (bool)e.Value!)" /></td>
+                    </tr>
+                }
+                @if (_schedules.Count == 0 && _error is null) { <tr><td colspan="6" class="muted">No schedules yet.</td></tr> }
+            </tbody>
+        </table>
+    </section>
+
+    <section class="panel">
+        <h3>New schedule</h3>
+        <EditForm Model="_form" OnValidSubmit="CreateAsync" FormName="schedule">
+            <label for="park">Park</label>
+            <InputSelect id="park" @bind-Value="_form.ParkId">
+                @foreach (var p in _parks) { <option value="@p.Id">@p.Name</option> }
+            </InputSelect>
+            <label for="cat">Type of work</label>
+            <InputSelect id="cat" @bind-Value="_form.Category">
+                @foreach (var c in Categories.All) { <option value="@c">@Categories.Humanize(c)</option> }
+            </InputSelect>
+            <label for="title">Title</label>
+            <InputText id="title" @bind-Value="_form.Title" placeholder="e.g. Monthly splash pad inspection" maxlength="120" />
+            <label for="instr">Instructions for the crew</label>
+            <InputTextArea id="instr" @bind-Value="_form.Instructions" rows="3" maxlength="2000" />
+            <div class="row">
+                <div><label for="every">Every (days)</label><InputNumber id="every" @bind-Value="_form.IntervalDays" min="1" max="730" /></div>
+                <div><label for="lead">Lead (days)</label><InputNumber id="lead" @bind-Value="_form.LeadDays" min="0" /></div>
+            </div>
+            <label for="first">First due</label>
+            <InputDate id="first" @bind-Value="_form.FirstDue" />
+            <p class="muted small">Work orders are created @_form.LeadDays day(s) before each due date, and a cycle is skipped if the last one is still open.</p>
+            <button class="primary" type="submit" disabled="@_busy">Create schedule</button>
+        </EditForm>
+    </section>
+</div>
+
+@code {
+    private sealed class Form
+    {
+        public int ParkId { get; set; }
+        public string Category { get; set; } = "Restroom";
+        public string Title { get; set; } = "";
+        public string? Instructions { get; set; }
+        public int IntervalDays { get; set; } = 30;
+        public int LeadDays { get; set; } = 2;
+        public DateTime FirstDue { get; set; } = DateTime.Today.AddDays(7);
+    }
+
+    private List<Schedule> _schedules = [];
+    private List<Park> _parks = [];
+    private Form _form = new();
+    private string? _error, _notice;
+    private bool _busy;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        await Run(async () =>
+        {
+            _parks = await Api.ParksAsync();
+            _schedules = await Api.SchedulesAsync();
+            if (_form.ParkId == 0 && _parks.Count > 0) _form.ParkId = _parks[0].Id;
+        });
+    }
+
+    private Task ToggleAsync(Schedule s, bool active) => Run(async () =>
+    {
+        var updated = await Api.SetScheduleActiveAsync(s.Id, active);
+        _schedules[_schedules.IndexOf(s)] = updated;
+        _notice = $"{updated.Title} {(active ? "resumed" : "paused")}.";
+    });
+
+    private Task GenerateAsync() => Run(async () =>
+    {
+        var r = await Api.GenerateDueAsync();
+        _notice = r.Created == 0 && r.Skipped == 0 ? "Nothing is due right now." : $"Created {r.Created} work order(s); skipped {r.Skipped} with work still open.";
+        _schedules = await Api.SchedulesAsync();
+    });
+
+    private Task CreateAsync() => Run(async () =>
+    {
+        // Due at 7am local time on the chosen day.
+        var firstDueUtc = DateTime.SpecifyKind(_form.FirstDue.Date.AddHours(7), DateTimeKind.Local).ToUniversalTime();
+        var created = await Api.CreateScheduleAsync(new CreateSchedule(_form.ParkId, _form.Category, _form.Title.Trim(),
+            string.IsNullOrWhiteSpace(_form.Instructions) ? null : _form.Instructions.Trim(), _form.IntervalDays, firstDueUtc, _form.LeadDays));
+        _schedules = [.. _schedules.Append(created).OrderBy(s => s.NextDueUtc)];
+        _notice = $"Created \"{created.Title}\".";
+        _form = new Form { ParkId = _form.ParkId };
+    });
+
+    private async Task Run(Func<Task> action)
+    {
+        _busy = true;
+        _error = null;
+        _notice = null;
+        try { await action(); }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException) { _error = ex.Message; }
+        finally { _busy = false; }
+    }
+}

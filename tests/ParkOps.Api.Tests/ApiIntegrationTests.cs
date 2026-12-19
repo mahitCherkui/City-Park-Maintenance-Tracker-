@@ -257,6 +257,24 @@ public class ApiIntegrationTests : IClassFixture<ParkOpsFactory>
         Assert.Equal("abc123", resp.Headers.GetValues("X-Correlation-ID").Single());
     }
 
+    [Theory]
+    [InlineData("/ops/")]
+    [InlineData("/ops/schedules")]
+    [InlineData("/ops/notifications")]
+    public async Task Supervisor_dashboard_and_its_routes_serve_the_blazor_shell(string path)
+    {
+        var html = await _public.GetStringAsync(path);
+        Assert.Contains("<base href=\"/ops/\"", html);
+        Assert.Contains("_framework/blazor.webassembly", html);
+    }
+
+    [Fact]
+    public async Task Dashboard_fallback_does_not_swallow_api_or_asset_404s()
+    {
+        Assert.Equal(HttpStatusCode.NotFound, (await _public.GetAsync("/api/does-not-exist")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await _public.GetAsync("/ops/missing.js")).StatusCode);
+    }
+
     private static async Task<T> PostAsync<T>(HttpClient client, string url, object body)
     {
         var resp = await client.PostAsJsonAsync(url, body, TestJson.Options);

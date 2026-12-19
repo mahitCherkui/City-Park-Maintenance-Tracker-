@@ -1,0 +1,12 @@
+<div class="kpi @Tone">
+    <div class="value">@Value</div>
+    <div class="label">@Label</div>
+    @if (Hint is not null) { <div class="hint">@Hint</div> }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+    [Parameter] public string? Hint { get; set; }
+    [Parameter] public string Tone { get; set; } = "";
+}

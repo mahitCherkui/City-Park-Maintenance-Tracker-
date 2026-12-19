@@ -1,0 +1,9 @@
+@if (Message is not null)
+{
+    <div class="banner error" role="alert">@Message <button class="link" @onclick="Retry">Retry</button></div>
+}
+
+@code {
+    [Parameter] public string? Message { get; set; }
+    [Parameter] public EventCallback Retry { get; set; }
+}

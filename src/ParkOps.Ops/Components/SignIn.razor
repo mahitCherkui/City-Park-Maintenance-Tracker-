@@ -1,0 +1,40 @@
+@inject ApiClient Api
+@inject Session Session
+
+<div class="panel narrow">
+    <h2>Supervisor sign in</h2>
+    <EditForm Model="_model" OnValidSubmit="SubmitAsync" FormName="signin">
+        <label for="user">Username</label>
+        <InputText id="user" @bind-Value="_model.Username" autocomplete="username" />
+        <label for="pass">Password</label>
+        <InputText id="pass" type="password" @bind-Value="_model.Password" autocomplete="current-password" />
+        <button class="primary" type="submit" disabled="@_busy">@(_busy ? "Signing in…" : "Sign in")</button>
+        @if (_error is not null) { <p class="error">@_error</p> }
+    </EditForm>
+</div>
+
+@code {
+    private sealed class Model { public string Username { get; set; } = ""; public string Password { get; set; } = ""; }
+    private readonly Model _model = new();
+    private bool _busy;
+    private string? _error;
+
+    private async Task SubmitAsync()
+    {
+        _busy = true;
+        _error = null;
+        try
+        {
+            await Session.SignInAsync(await Api.LoginAsync(_model.Username.Trim(), _model.Password));
+        }
+        catch (ApiException ex)
+        {
+            _error = ex.Status == System.Net.HttpStatusCode.Unauthorized ? "Wrong username or password." : ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+            _model.Password = "";
+        }
+    }
+}

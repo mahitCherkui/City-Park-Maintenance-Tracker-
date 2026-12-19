@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <PrivateAssets>all</PrivateAssets>
@@ -19,6 +20,11 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="ParkOps.Api.Tests" />
+  </ItemGroup>
+
+  <!-- Supervisor dashboard (Blazor WebAssembly), served at /ops/. -->
+  <ItemGroup>
+    <ProjectReference Include="..\ParkOps.Ops\ParkOps.Ops.csproj" />
   </ItemGroup>
 
 </Project>

@@ -5,9 +5,11 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 COPY global.json Directory.Build.props Directory.Packages.props ./
 COPY src/ParkOps.Api/ParkOps.Api.csproj src/ParkOps.Api/
+COPY src/ParkOps.Ops/ParkOps.Ops.csproj src/ParkOps.Ops/
 RUN --mount=type=cache,target=/root/.nuget/packages \
     dotnet restore src/ParkOps.Api/ParkOps.Api.csproj
 COPY src/ParkOps.Api/ src/ParkOps.Api/
+COPY src/ParkOps.Ops/ src/ParkOps.Ops/
 ARG VERSION=dev
 RUN --mount=type=cache,target=/root/.nuget/packages \
     dotnet publish src/ParkOps.Api/ParkOps.Api.csproj -c Release -o /app --no-restore \

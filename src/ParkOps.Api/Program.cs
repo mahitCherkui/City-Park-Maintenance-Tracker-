@@ -165,6 +165,7 @@ app.UseMiddleware<CorrelationIdMiddleware>();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseDefaultFiles();
+app.UseBlazorFrameworkFiles("/ops"); // supervisor dashboard (ParkOps.Ops, Blazor WebAssembly)
 app.UseStaticFiles();
 app.UseCors();
 app.UseAuthentication();
@@ -177,6 +178,8 @@ app.MapAuthEndpoints();
 app.MapStaffEndpoints();
 app.MapScheduleEndpoints();
 app.MapInternalEndpoints();
+// Client-side routes of the dashboard (e.g. /ops/schedules) all load its index.html.
+app.MapFallbackToFile("/ops/{*path:nonfile}", "ops/index.html");
 
 // Liveness: the process is up. Readiness: DB reachable (dispatcher outage only degrades).
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });

@@ -1,0 +1,54 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject Session Session
+
+<header class="top">
+    <h1>Riverton Parks · Operations</h1>
+    @if (Session.IsSignedIn)
+    {
+        <nav>
+            <NavLink href="" Match="NavLinkMatch.All">Overview</NavLink>
+            <NavLink href="schedules">Preventive</NavLink>
+            <NavLink href="notifications">Notifications</NavLink>
+            <a href="/staff.html">Work queue ↗</a>
+            <span class="who">@Session.DisplayName</span>
+            <button class="link" @onclick="Session.SignOutAsync">Sign out</button>
+        </nav>
+    }
+</header>
+
+<main>
+    @if (!_loaded)
+    {
+        <p class="muted">Loading…</p>
+    }
+    else if (!Session.IsSignedIn)
+    {
+        <SignIn />
+    }
+    else if (!Session.IsSupervisor)
+    {
+        <div class="panel narrow">
+            <h2>Supervisors only</h2>
+            <p>The operations dashboard is for supervisors. Your crew's work is in the <a href="/staff.html">work queue</a>.</p>
+        </div>
+    }
+    else
+    {
+        @Body
+    }
+</main>
+
+@code {
+    private bool _loaded;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Session.Changed += OnChanged;
+        await Session.LoadAsync();
+        _loaded = true;
+    }
+
+    private void OnChanged() => InvokeAsync(StateHasChanged);
+    public void Dispose() => Session.Changed -= OnChanged;
+}

@@ -24,6 +24,7 @@ public sealed class ParkOpsFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
+        builder.UseStaticWebAssets(); // serve the Blazor dashboard from its build output, as in Development
         builder.UseSetting("ConnectionStrings:ParkOps", $"Data Source={_dbPath}");
         builder.UseSetting("Jwt:SigningKey", "test-signing-key-that-is-at-least-32-bytes-long");
         builder.UseSetting("Seed:StaffPassword", Password);

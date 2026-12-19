@@ -1,0 +1,89 @@
+@page "/"
+@implements IDisposable
+@inject ApiClient Api
+
+<PageTitle>Overview · ParkOps</PageTitle>
+
+<div class="heading">
+    <h2>Service overview</h2>
+    @if (_summary is not null) { <span class="muted">Updated @_summary.GeneratedAtUtc.ToLocalTime().ToString("h:mm tt") · refreshes every minute</span> }
+</div>
+<ErrorBanner Message="@_error" Retry="LoadAsync" />
+
+@if (_summary is { } s)
+{
+    <section class="kpis">
+        <Kpi Label="Open requests" Value="@s.OpenTotal.ToString()" />
+        <Kpi Label="Open safety hazards" Value="@s.OpenSafetyHazards.ToString()" Tone="@(s.OpenSafetyHazards > 0 ? "warn" : "")" />
+        <Kpi Label="Past SLA, still open" Value="@s.BreachedOpen.ToString()" Tone="@(s.BreachedOpen > 0 ? "bad" : "good")" />
+        <Kpi Label="SLA met (30 days)" Value="@Pct(s.SlaCompliancePercentLast30Days)" Tone="@(s.SlaCompliancePercentLast30Days switch { null => "", >= 90 => "good", _ => "warn" })" Hint="target 90%" />
+        <Kpi Label="Median time to fix" Value="@Hours(s.MedianHoursToResolveLast30Days)" Hint="last 30 days" />
+    </section>
+
+    <div class="grid two">
+        <section class="panel">
+            <h3>By category</h3>
+            <table>
+                <thead><tr><th>Category</th><th class="num">Open</th><th class="num">Fixed (30d)</th><th class="num">Median</th><th>SLA met</th></tr></thead>
+                <tbody>
+                    @foreach (var c in s.ByCategory.OrderByDescending(c => c.Open).ThenBy(c => c.Category))
+                    {
+                        <tr>
+                            <td>@Categories.Humanize(c.Category)</td>
+                            <td class="num">@c.Open</td>
+                            <td class="num">@c.ResolvedLast30Days</td>
+                            <td class="num">@Hours(c.MedianHoursToResolve)</td>
+                            <td><Meter Percent="c.SlaCompliancePercent" /></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </section>
+
+        <section class="panel">
+            <h3>By park</h3>
+            <table>
+                <thead><tr><th>Park</th><th class="num">Open</th><th class="num">Hazards</th><th class="num">Past SLA</th></tr></thead>
+                <tbody>
+                    @foreach (var p in s.ByPark.OrderByDescending(p => p.Breached).ThenByDescending(p => p.Open))
+                    {
+                        <tr class="@(p.Breached > 0 ? "attention" : "")">
+                            <td>@p.ParkName</td>
+                            <td class="num">@p.Open</td>
+                            <td class="num">@p.SafetyHazardsOpen</td>
+                            <td class="num">@p.Breached</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <p class="muted small">Parks with open SLA breaches are listed first. Long-term trends are in the Tableau workbook.</p>
+        </section>
+    </div>
+}
+else if (_error is null)
+{
+    <p class="muted">Loading…</p>
+}
+
+@code {
+    private AnalyticsSummary? _summary;
+    private string? _error;
+    private Timer? _timer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        _timer = new Timer(_ => InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); }), null, TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(1));
+    }
+
+    private async Task LoadAsync()
+    {
+        try { _summary = await Api.SummaryAsync(); _error = null; }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException) { _error = ex.Message; }
+    }
+
+    private static string Pct(double? v) => v is { } p ? $"{p:0}%" : "—";
+    private static string Hours(double? h) => h switch { null => "—", < 1 => $"{h * 60:0} min", < 48 => $"{h:0.#} h", _ => $"{h / 24:0.#} d" };
+
+    public void Dispose() => _timer?.Dispose();
+}

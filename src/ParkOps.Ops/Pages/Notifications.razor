@@ -1,0 +1,85 @@
+@page "/notifications"
+@implements IDisposable
+@inject ApiClient Api
+
+<PageTitle>Notifications · ParkOps</PageTitle>
+
+<div class="heading">
+    <h2>Resident notifications</h2>
+    <span class="muted">Delivered by the Go notifier from the outbox · refreshes every 30 s</span>
+</div>
+<ErrorBanner Message="@_error" Retry="LoadAsync" />
+
+@if (_health is { } h)
+{
+    var backlog = Count(h, "Pending") + Count(h, "Sending");
+    var stale = h.OldestPendingAtUtc is { } oldest && DateTime.UtcNow - oldest > TimeSpan.FromMinutes(10);
+    <section class="kpis">
+        <Kpi Label="Sent (24 h)" Value="@h.SentLast24Hours.ToString()" Tone="good" />
+        <Kpi Label="Median time to send" Value="@(h.MedianMinutesToSendLast24Hours is { } m ? $"{m:0.#} min" : "—")" />
+        <Kpi Label="Waiting" Value="@backlog.ToString()" Tone="@(stale ? "bad" : "")"
+             Hint="@(h.OldestPendingAtUtc is { } o ? $"oldest {Ago(o)}" : "queue empty")" />
+        <Kpi Label="Failed (all time)" Value="@Count(h, "Failed").ToString()" Tone="@(Count(h, "Failed") > 0 ? "warn" : "")" />
+    </section>
+
+    @if (stale)
+    {
+        <div class="banner error">Messages have been waiting more than 10 minutes. The notifier may be down. See the runbook, section 8.</div>
+    }
+
+    <section class="panel">
+        <h3>Recent permanent failures</h3>
+        @if (h.RecentFailures.Count == 0)
+        {
+            <p class="muted">None. Every message that could be delivered was delivered.</p>
+        }
+        else
+        {
+            <table>
+                <thead><tr><th>Request</th><th>Message</th><th>To</th><th class="num">Attempts</th><th>Reason</th><th>Queued</th></tr></thead>
+                <tbody>
+                    @foreach (var f in h.RecentFailures)
+                    {
+                        <tr>
+                            <td class="code">@f.TrackingCode</td>
+                            <td>@f.Template.Replace('_', ' ') <span class="pill">@f.Channel</span></td>
+                            <td>@f.RecipientMasked</td>
+                            <td class="num">@f.Attempts</td>
+                            <td class="small">@f.LastError</td>
+                            <td>@Ago(f.CreatedAtUtc)</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+            <p class="muted small">Bounced addresses and opted-out numbers fail permanently and are not retried.</p>
+        }
+    </section>
+}
+
+@code {
+    private NotificationHealth? _health;
+    private string? _error;
+    private Timer? _timer;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+        _timer = new Timer(_ => InvokeAsync(async () => { await LoadAsync(); StateHasChanged(); }), null, TimeSpan.FromSeconds(30), TimeSpan.FromSeconds(30));
+    }
+
+    private async Task LoadAsync()
+    {
+        try { _health = await Api.NotificationHealthAsync(); _error = null; }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException) { _error = ex.Message; }
+    }
+
+    private static int Count(NotificationHealth h, string status) => h.ByStatus.GetValueOrDefault(status);
+
+    private static string Ago(DateTime utc)
+    {
+        var d = DateTime.UtcNow - utc;
+        return d.TotalMinutes < 1 ? "just now" : d.TotalHours < 1 ? $"{d.TotalMinutes:0} min ago" : d.TotalDays < 1 ? $"{d.TotalHours:0} h ago" : $"{d.TotalDays:0} d ago";
+    }
+
+    public void Dispose() => _timer?.Dispose();
+}

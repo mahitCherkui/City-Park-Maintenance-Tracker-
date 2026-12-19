@@ -1,0 +1,17 @@
+@* Horizontal bar for a 0-100 percentage; colour follows the SLA target. *@
+@if (Percent is { } p)
+{
+    <div class="meter" role="meter" aria-valuenow="@p" aria-valuemin="0" aria-valuemax="100" title="@($"{p:0.#}%")">
+        <span class="@(p >= Target ? "ok" : p >= Target - 15 ? "warn" : "bad")" style="width:@(Math.Clamp(p, 0, 100).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture))%"></span>
+        <em>@p.ToString("0")%</em>
+    </div>
+}
+else
+{
+    <span class="muted">no data</span>
+}
+
+@code {
+    [Parameter] public double? Percent { get; set; }
+    [Parameter] public double Target { get; set; } = 90;
+}
