@@ -12,6 +12,7 @@ public sealed class RequestService(
     ParkOpsDbContext db,
     ParkLocator parks,
     DuplicateDetector duplicates,
+    AssetLinker assets,
     SlaPolicy sla,
     [FromKeyedServices(Clocks.Domain)] TimeProvider clock,
     ILogger<RequestService> logger)
@@ -50,6 +51,7 @@ public sealed class RequestService(
         }
 
         var parkId = await parks.FindParkIdAsync(point, ct);
+        var asset = await assets.FindAsync(dto.Category, point, ct);
         var request = new ServiceRequest
         {
             TrackingCode = TrackingCode.New(),
@@ -59,7 +61,8 @@ public sealed class RequestService(
             Longitude = dto.Longitude,
             IsSafetyHazard = dto.IsSafetyHazard,
             ReporterContact = string.IsNullOrWhiteSpace(dto.ReporterContact) ? null : dto.ReporterContact.Trim(),
-            ParkId = parkId,
+            ParkId = parkId ?? asset?.ParkId,
+            AssetId = asset?.Id,
             CreatedAtUtc = now,
             SlaDueAtUtc = sla.DueAt(dto.Category, dto.IsSafetyHazard, now),
         };
@@ -115,7 +118,7 @@ public sealed class RequestService(
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 200);
 
-        var q = db.ServiceRequests.AsNoTracking().Include(r => r.Park).Include(r => r.AssignedCrew).AsQueryable();
+        var q = db.ServiceRequests.AsNoTracking().Include(r => r.Park).Include(r => r.AssignedCrew).Include(r => r.Asset).AsQueryable();
         if (status is { } s) q = q.Where(r => r.Status == s);
         else if (openOnly) q = q.Where(r => ServiceRequest.OpenStatuses.Contains(r.Status));
         if (category is { } c) q = q.Where(r => r.Category == c);
@@ -233,8 +236,37 @@ public sealed class RequestService(
         return StaffRequestDto.From(r);
     }
 
+    /// <summary>Links a request to the asset it is about (or unlinks it), correcting or adding to the auto-link.</summary>
+    public async Task<StaffRequestDto> LinkAssetAsync(Guid id, LinkAssetDto dto, StaffActor actor, CancellationToken ct)
+    {
+        var r = await LoadAsync(id, ct);
+        EnsureFresh(r, dto.ConcurrencyStamp);
+        if (r.AssetId == dto.AssetId) return StaffRequestDto.From(r);
+
+        Asset? asset = null;
+        if (dto.AssetId is { } assetId)
+        {
+            asset = await db.Assets.FirstOrDefaultAsync(a => a.Id == assetId, ct) ?? throw DomainException.NotFound("Asset");
+            if (!asset.Active) throw DomainException.Conflict($"{asset.Tag} has been retired.");
+            if (!Asset.CategoriesFor(asset.Kind).Contains(r.Category))
+                throw DomainException.Invalid($"A {r.Category} report can't be caused by a {asset.Kind}.");
+        }
+        var previous = r.Asset?.Tag;
+        r.AssetId = asset?.Id;
+        r.Asset = asset;
+        r.Events.Add(new RequestEvent
+        {
+            Type = RequestEventTypes.AssetLinked,
+            Actor = actor.Username,
+            Note = asset is null ? $"Unlinked from {previous}" : $"Linked to {asset.Tag} {asset.Name}" + (previous is null ? "" : $" (was {previous})"),
+            AtUtc = Now
+        });
+        await db.SaveChangesAsync(ct);
+        return StaffRequestDto.From(r);
+    }
+
     private async Task<ServiceRequest> LoadAsync(Guid id, CancellationToken ct) =>
-        await db.ServiceRequests.Include(r => r.Park).Include(r => r.AssignedCrew).FirstOrDefaultAsync(r => r.Id == id, ct)
+        await db.ServiceRequests.Include(r => r.Park).Include(r => r.AssignedCrew).Include(r => r.Asset).FirstOrDefaultAsync(r => r.Id == id, ct)
         ?? throw DomainException.NotFound("Request");
 
     private static void EnsureFresh(ServiceRequest r, Guid? stamp)

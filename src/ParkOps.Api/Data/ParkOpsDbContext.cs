@@ -13,6 +13,7 @@ public class ParkOpsDbContext(DbContextOptions<ParkOpsDbContext> options) : DbCo
     public DbSet<StaffUser> StaffUsers => Set<StaffUser>();
     public DbSet<MaintenanceSchedule> MaintenanceSchedules => Set<MaintenanceSchedule>();
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<Asset> Assets => Set<Asset>();
     public DbSet<RequestSubscriber> RequestSubscribers => Set<RequestSubscriber>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -67,6 +68,8 @@ public class ParkOpsDbContext(DbContextOptions<ParkOpsDbContext> options) : DbCo
 
             e.HasOne(r => r.Park).WithMany().HasForeignKey(r => r.ParkId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne(r => r.AssignedCrew).WithMany().HasForeignKey(r => r.AssignedCrewId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne(r => r.Asset).WithMany().HasForeignKey(r => r.AssetId).OnDelete(DeleteBehavior.SetNull);
+            e.HasIndex(r => new { r.AssetId, r.CreatedAtUtc }); // failure history
             e.HasOne(r => r.DuplicateOf).WithMany().HasForeignKey(r => r.DuplicateOfId).OnDelete(DeleteBehavior.Restrict);
             e.HasMany(r => r.Events).WithOne().HasForeignKey(ev => ev.ServiceRequestId).OnDelete(DeleteBehavior.Cascade);
         });
@@ -88,6 +91,18 @@ public class ParkOpsDbContext(DbContextOptions<ParkOpsDbContext> options) : DbCo
             e.Property(m => m.Category).HasConversion<string>().HasMaxLength(32);
             e.HasOne(m => m.Park).WithMany().HasForeignKey(m => m.ParkId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(m => new { m.Active, m.NextDueUtc });
+        });
+
+        b.Entity<Asset>(e =>
+        {
+            e.Property(a => a.Kind).HasConversion<string>().HasMaxLength(24);
+            e.Property(a => a.Tag).HasMaxLength(24).IsRequired();
+            e.Property(a => a.Name).HasMaxLength(120).IsRequired();
+            e.Property(a => a.Notes).HasMaxLength(1000);
+            e.HasIndex(a => a.Tag).IsUnique();
+            e.HasIndex(a => new { a.Active, a.Kind, a.Latitude }); // auto-link bounding-box query
+            e.HasOne(a => a.Park).WithMany().HasForeignKey(a => a.ParkId).OnDelete(DeleteBehavior.Restrict);
+            e.Ignore(a => a.Location);
         });
 
         b.Entity<Notification>(e =>

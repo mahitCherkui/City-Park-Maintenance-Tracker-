@@ -17,6 +17,61 @@ namespace ParkOps.Api.Data.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.16");
 
+            modelBuilder.Entity("ParkOps.Api.Domain.Asset", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateOnly?>("InstalledOn")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("Latitude")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("Longitude")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ParkId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("RetiredAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Tag")
+                        .IsRequired()
+                        .HasMaxLength(24)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParkId");
+
+                    b.HasIndex("Tag")
+                        .IsUnique();
+
+                    b.HasIndex("Active", "Kind", "Latitude");
+
+                    b.ToTable("Assets");
+                });
+
             modelBuilder.Entity("ParkOps.Api.Domain.Crew", b =>
                 {
                     b.Property<int>("Id")
@@ -284,6 +339,9 @@ namespace ParkOps.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("AssetId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("AssignedCrewId")
                         .HasColumnType("INTEGER");
 
@@ -378,6 +436,8 @@ namespace ParkOps.Api.Data.Migrations
                     b.HasIndex("TrackingCode")
                         .IsUnique();
 
+                    b.HasIndex("AssetId", "CreatedAtUtc");
+
                     b.HasIndex("Status", "PriorityScore");
 
                     b.HasIndex("Status", "SlaDueAtUtc");
@@ -427,6 +487,17 @@ namespace ParkOps.Api.Data.Migrations
                     b.ToTable("StaffUsers");
                 });
 
+            modelBuilder.Entity("ParkOps.Api.Domain.Asset", b =>
+                {
+                    b.HasOne("ParkOps.Api.Domain.Park", "Park")
+                        .WithMany()
+                        .HasForeignKey("ParkId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Park");
+                });
+
             modelBuilder.Entity("ParkOps.Api.Domain.MaintenanceSchedule", b =>
                 {
                     b.HasOne("ParkOps.Api.Domain.Park", "Park")
@@ -467,6 +538,11 @@ namespace ParkOps.Api.Data.Migrations
 
             modelBuilder.Entity("ParkOps.Api.Domain.ServiceRequest", b =>
                 {
+                    b.HasOne("ParkOps.Api.Domain.Asset", "Asset")
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("ParkOps.Api.Domain.Crew", "AssignedCrew")
                         .WithMany()
                         .HasForeignKey("AssignedCrewId")
@@ -486,6 +562,8 @@ namespace ParkOps.Api.Data.Migrations
                         .WithMany()
                         .HasForeignKey("ParkId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Asset");
 
                     b.Navigation("AssignedCrew");
 

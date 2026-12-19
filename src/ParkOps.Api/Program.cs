@@ -52,6 +52,9 @@ builder.Services.AddScoped<PreventiveMaintenanceService>();
 builder.Services.Configure<PreventiveMaintenanceOptions>(builder.Configuration.GetSection(PreventiveMaintenanceOptions.Section));
 builder.Services.Configure<NotificationOptions>(builder.Configuration.GetSection(NotificationOptions.Section));
 builder.Services.AddScoped<NotificationQueue>();
+builder.Services.Configure<AssetOptions>(builder.Configuration.GetSection(AssetOptions.Section));
+builder.Services.AddScoped<AssetLinker>();
+builder.Services.AddScoped<AssetReliabilityService>();
 if (builder.Configuration.GetValue("PreventiveMaintenance:Enabled", true))
 {
     builder.Services.AddHostedService<PreventiveMaintenanceWorker>();
@@ -178,6 +181,7 @@ app.MapAuthEndpoints();
 app.MapStaffEndpoints();
 app.MapScheduleEndpoints();
 app.MapInternalEndpoints();
+app.MapAssetEndpoints();
 // Client-side routes of the dashboard (e.g. /ops/schedules) all load its index.html.
 app.MapFallbackToFile("/ops/{*path:nonfile}", "ops/index.html");
 

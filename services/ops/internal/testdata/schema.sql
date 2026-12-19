@@ -236,3 +236,102 @@ VALUES ('20261219004126_AddNotificationOutbox', '10.0.16');
 
 COMMIT;
 
+BEGIN TRANSACTION;
+ALTER TABLE "ServiceRequests" ADD "AssetId" INTEGER NULL;
+
+CREATE TABLE "Assets" (
+    "Id" INTEGER NOT NULL CONSTRAINT "PK_Assets" PRIMARY KEY AUTOINCREMENT,
+    "ParkId" INTEGER NOT NULL,
+    "Kind" TEXT NOT NULL,
+    "Tag" TEXT NOT NULL,
+    "Name" TEXT NOT NULL,
+    "Latitude" REAL NOT NULL,
+    "Longitude" REAL NOT NULL,
+    "InstalledOn" TEXT NULL,
+    "Active" INTEGER NOT NULL,
+    "RetiredAtUtc" TEXT NULL,
+    "Notes" TEXT NULL,
+    CONSTRAINT "FK_Assets_Parks_ParkId" FOREIGN KEY ("ParkId") REFERENCES "Parks" ("Id") ON DELETE RESTRICT
+);
+
+CREATE INDEX "IX_ServiceRequests_AssetId_CreatedAtUtc" ON "ServiceRequests" ("AssetId", "CreatedAtUtc");
+
+CREATE INDEX "IX_Assets_Active_Kind_Latitude" ON "Assets" ("Active", "Kind", "Latitude");
+
+CREATE INDEX "IX_Assets_ParkId" ON "Assets" ("ParkId");
+
+CREATE UNIQUE INDEX "IX_Assets_Tag" ON "Assets" ("Tag");
+
+CREATE TABLE "ef_temp_ServiceRequests" (
+    "Id" TEXT NOT NULL CONSTRAINT "PK_ServiceRequests" PRIMARY KEY,
+    "AssetId" INTEGER NULL,
+    "AssignedCrewId" INTEGER NULL,
+    "Category" TEXT NOT NULL,
+    "ConcurrencyStamp" TEXT NOT NULL,
+    "CreatedAtUtc" TEXT NOT NULL,
+    "Description" TEXT NOT NULL,
+    "DuplicateOfId" TEXT NULL,
+    "IsSafetyHazard" INTEGER NOT NULL,
+    "Latitude" REAL NOT NULL,
+    "Longitude" REAL NOT NULL,
+    "MaintenanceScheduleId" INTEGER NULL,
+    "ParkId" INTEGER NULL,
+    "PriorityScore" INTEGER NOT NULL,
+    "ReportCount" INTEGER NOT NULL,
+    "ReporterContact" TEXT NULL,
+    "ResolutionNotes" TEXT NULL,
+    "ResolvedAtUtc" TEXT NULL,
+    "SlaBreached" INTEGER NOT NULL,
+    "SlaDueAtUtc" TEXT NOT NULL,
+    "Source" TEXT NOT NULL DEFAULT 'Resident',
+    "Status" TEXT NOT NULL,
+    "TrackingCode" TEXT NOT NULL,
+    "UpdatedAtUtc" TEXT NOT NULL,
+    CONSTRAINT "FK_ServiceRequests_Assets_AssetId" FOREIGN KEY ("AssetId") REFERENCES "Assets" ("Id") ON DELETE SET NULL,
+    CONSTRAINT "FK_ServiceRequests_Crews_AssignedCrewId" FOREIGN KEY ("AssignedCrewId") REFERENCES "Crews" ("Id") ON DELETE SET NULL,
+    CONSTRAINT "FK_ServiceRequests_MaintenanceSchedules_MaintenanceScheduleId" FOREIGN KEY ("MaintenanceScheduleId") REFERENCES "MaintenanceSchedules" ("Id") ON DELETE SET NULL,
+    CONSTRAINT "FK_ServiceRequests_Parks_ParkId" FOREIGN KEY ("ParkId") REFERENCES "Parks" ("Id") ON DELETE SET NULL,
+    CONSTRAINT "FK_ServiceRequests_ServiceRequests_DuplicateOfId" FOREIGN KEY ("DuplicateOfId") REFERENCES "ServiceRequests" ("Id") ON DELETE RESTRICT
+);
+
+INSERT INTO "ef_temp_ServiceRequests" ("Id", "AssetId", "AssignedCrewId", "Category", "ConcurrencyStamp", "CreatedAtUtc", "Description", "DuplicateOfId", "IsSafetyHazard", "Latitude", "Longitude", "MaintenanceScheduleId", "ParkId", "PriorityScore", "ReportCount", "ReporterContact", "ResolutionNotes", "ResolvedAtUtc", "SlaBreached", "SlaDueAtUtc", "Source", "Status", "TrackingCode", "UpdatedAtUtc")
+SELECT "Id", "AssetId", "AssignedCrewId", "Category", "ConcurrencyStamp", "CreatedAtUtc", "Description", "DuplicateOfId", "IsSafetyHazard", "Latitude", "Longitude", "MaintenanceScheduleId", "ParkId", "PriorityScore", "ReportCount", "ReporterContact", "ResolutionNotes", "ResolvedAtUtc", "SlaBreached", "SlaDueAtUtc", "Source", "Status", "TrackingCode", "UpdatedAtUtc"
+FROM "ServiceRequests";
+
+COMMIT;
+
+PRAGMA foreign_keys = 0;
+
+BEGIN TRANSACTION;
+DROP TABLE "ServiceRequests";
+
+ALTER TABLE "ef_temp_ServiceRequests" RENAME TO "ServiceRequests";
+
+COMMIT;
+
+PRAGMA foreign_keys = 1;
+
+BEGIN TRANSACTION;
+CREATE INDEX "IX_ServiceRequests_AssetId_CreatedAtUtc" ON "ServiceRequests" ("AssetId", "CreatedAtUtc");
+
+CREATE INDEX "IX_ServiceRequests_AssignedCrewId" ON "ServiceRequests" ("AssignedCrewId");
+
+CREATE INDEX "IX_ServiceRequests_Category_Status_Latitude_Longitude" ON "ServiceRequests" ("Category", "Status", "Latitude", "Longitude");
+
+CREATE INDEX "IX_ServiceRequests_DuplicateOfId" ON "ServiceRequests" ("DuplicateOfId");
+
+CREATE INDEX "IX_ServiceRequests_MaintenanceScheduleId" ON "ServiceRequests" ("MaintenanceScheduleId");
+
+CREATE INDEX "IX_ServiceRequests_ParkId" ON "ServiceRequests" ("ParkId");
+
+CREATE INDEX "IX_ServiceRequests_Status_PriorityScore" ON "ServiceRequests" ("Status", "PriorityScore");
+
+CREATE INDEX "IX_ServiceRequests_Status_SlaDueAtUtc" ON "ServiceRequests" ("Status", "SlaDueAtUtc");
+
+CREATE UNIQUE INDEX "IX_ServiceRequests_TrackingCode" ON "ServiceRequests" ("TrackingCode");
+
+COMMIT;
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261219010940_AddAssetRegistry', '10.0.16');
+

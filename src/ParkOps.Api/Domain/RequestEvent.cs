@@ -21,4 +21,5 @@ public static class RequestEventTypes
     public const string Assigned = "assigned";
     public const string SlaBreached = "sla_breached";
     public const string PriorityRecalculated = "priority_recalculated";
+    public const string AssetLinked = "asset_linked";
 }

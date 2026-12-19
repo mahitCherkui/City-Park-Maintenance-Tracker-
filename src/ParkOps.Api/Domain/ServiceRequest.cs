@@ -21,6 +21,9 @@ public class ServiceRequest
     public int? ParkId { get; set; }
     public Park? Park { get; set; }
 
+    public int? AssetId { get; set; }
+    public Asset? Asset { get; set; }
+
     public RequestSource Source { get; set; } = RequestSource.Resident;
     public int? MaintenanceScheduleId { get; set; }
 

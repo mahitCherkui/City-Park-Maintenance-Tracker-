@@ -65,6 +65,9 @@ public sealed record StaffRequestDto(
     Guid? DuplicateOfId,
     int? AssignedCrewId,
     string? AssignedCrewName,
+    int? AssetId,
+    string? AssetTag,
+    string? AssetName,
     string? ReporterContact,
     string? ResolutionNotes,
     DateTime CreatedAtUtc,
@@ -78,12 +81,14 @@ public sealed record StaffRequestDto(
     public static StaffRequestDto From(ServiceRequest r) => new(
         r.Id, r.TrackingCode, r.Category, r.Description, r.Latitude, r.Longitude, r.IsSafetyHazard, r.Source,
         r.ParkId, r.Park?.Name, r.Status, r.PriorityScore, r.ReportCount, r.DuplicateOfId,
-        r.AssignedCrewId, r.AssignedCrew?.Name, r.ReporterContact, r.ResolutionNotes,
+        r.AssignedCrewId, r.AssignedCrew?.Name, r.AssetId, r.Asset?.Tag, r.Asset?.Name, r.ReporterContact, r.ResolutionNotes,
         r.CreatedAtUtc, r.UpdatedAtUtc, r.SlaDueAtUtc, r.SlaBreached, r.ResolvedAtUtc,
         r.ConcurrencyStamp, StatusWorkflow.NextStates(r.Status));
 }
 
 public sealed record ChangeStatusDto(RequestStatus Status, string? Note, Guid? ConcurrencyStamp, Guid? DuplicateOfId = null);
+
+public sealed record LinkAssetDto(int? AssetId, Guid? ConcurrencyStamp);
 
 public sealed record AssignCrewDto(int CrewId, string? Note, Guid? ConcurrencyStamp);
 

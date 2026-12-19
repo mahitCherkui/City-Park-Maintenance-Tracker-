@@ -43,6 +43,31 @@ public static class DbSeeder
         }
         await db.SaveChangesAsync(ct);
 
+        if (!await db.Assets.AnyAsync(ct))
+        {
+            var byName = await db.Parks.ToDictionaryAsync(p => p.Name, ct);
+            void Add(string park, AssetKind kind, string tag, string name, double lat, double lon, int? year = null)
+            {
+                if (byName.TryGetValue(park, out var p))
+                    db.Assets.Add(new Asset { ParkId = p.Id, Kind = kind, Tag = tag, Name = name, Latitude = lat, Longitude = lon,
+                        InstalledOn = year is { } y ? new DateOnly(y, 5, 1) : null });
+            }
+            Add("Riverside Park", AssetKind.LightPole, "RP-L01", "River path light, west bridge", 40.0125, -105.2750, 2009);
+            Add("Riverside Park", AssetKind.LightPole, "RP-L02", "River path light, fountain", 40.0128, -105.2735, 2009);
+            Add("Riverside Park", AssetKind.LightPole, "RP-L03", "Parking lot light", 40.0110, -105.2790, 2016);
+            Add("Riverside Park", AssetKind.IrrigationController, "RP-IC1", "Irrigation controller, north lawn", 40.0142, -105.2760, 2018);
+            Add("Riverside Park", AssetKind.DrinkingFountain, "RP-DF1", "Drinking fountain by playground", 40.0120, -105.2720, 2012);
+            Add("Oak Hollow Playground", AssetKind.PlayStructure, "OH-P01", "Toddler play structure", 40.0215, -105.2630, 2014);
+            Add("Oak Hollow Playground", AssetKind.PlayStructure, "OH-P02", "Swing set (6 bays)", 40.0218, -105.2615, 2011);
+            Add("Oak Hollow Playground", AssetKind.Bench, "OH-B01", "Bench row, east lawn", 40.0210, -105.2608, 2019);
+            Add("Civic Commons", AssetKind.Restroom, "CC-R01", "Public restroom", 40.0070, -105.2735, 2005);
+            Add("Civic Commons", AssetKind.LightPole, "CC-L01", "Plaza light", 40.0060, -105.2740, 2020);
+            Add("Summit Trail Greenway", AssetKind.TrailSegment, "ST-T01", "Trail segment, mile 0-1", 40.0310, -105.2950);
+            Add("Summit Trail Greenway", AssetKind.TrailSegment, "ST-T02", "Trail segment, mile 1-2", 40.0310, -105.2800);
+            await db.SaveChangesAsync(ct);
+            logger.LogInformation("Seeded assets");
+        }
+
         if (!await db.MaintenanceSchedules.AnyAsync(ct))
         {
             var parks = await db.Parks.ToDictionaryAsync(p => p.Name, ct);
