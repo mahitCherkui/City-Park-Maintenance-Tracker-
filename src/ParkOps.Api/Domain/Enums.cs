@@ -27,6 +27,12 @@ public enum RequestStatus
     Duplicate
 }
 
+public enum RequestSource
+{
+    Resident,
+    Preventive
+}
+
 public static class StaffRoles
 {
     public const string Staff = "Staff";

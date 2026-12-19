@@ -56,6 +56,7 @@ public sealed record StaffRequestDto(
     double Latitude,
     double Longitude,
     bool IsSafetyHazard,
+    RequestSource Source,
     int? ParkId,
     string? ParkName,
     RequestStatus Status,
@@ -75,7 +76,7 @@ public sealed record StaffRequestDto(
     IReadOnlyList<RequestStatus> AllowedTransitions)
 {
     public static StaffRequestDto From(ServiceRequest r) => new(
-        r.Id, r.TrackingCode, r.Category, r.Description, r.Latitude, r.Longitude, r.IsSafetyHazard,
+        r.Id, r.TrackingCode, r.Category, r.Description, r.Latitude, r.Longitude, r.IsSafetyHazard, r.Source,
         r.ParkId, r.Park?.Name, r.Status, r.PriorityScore, r.ReportCount, r.DuplicateOfId,
         r.AssignedCrewId, r.AssignedCrew?.Name, r.ReporterContact, r.ResolutionNotes,
         r.CreatedAtUtc, r.UpdatedAtUtc, r.SlaDueAtUtc, r.SlaBreached, r.ResolvedAtUtc,

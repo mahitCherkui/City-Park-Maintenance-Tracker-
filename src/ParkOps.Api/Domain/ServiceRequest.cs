@@ -21,6 +21,9 @@ public class ServiceRequest
     public int? ParkId { get; set; }
     public Park? Park { get; set; }
 
+    public RequestSource Source { get; set; } = RequestSource.Resident;
+    public int? MaintenanceScheduleId { get; set; }
+
     public RequestStatus Status { get; set; } = RequestStatus.Submitted;
     public int PriorityScore { get; set; }
     public int ReportCount { get; set; } = 1;

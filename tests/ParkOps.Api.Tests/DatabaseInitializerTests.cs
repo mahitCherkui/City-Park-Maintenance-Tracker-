@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Logging.Abstractions;
 using ParkOps.Api.Data;
 
@@ -24,9 +26,12 @@ public class DatabaseInitializerTests : IDisposable
     [Fact]
     public async Task Legacy_ensure_created_database_is_baselined_and_keeps_data()
     {
+        // Recreate what EnsureCreated produced before migrations existed: the v1 schema
+        // with no migrations history table.
         await using (var legacy = NewContext())
         {
-            await legacy.Database.EnsureCreatedAsync();
+            await legacy.GetService<IMigrator>().MigrateAsync("InitialCreate");
+            await legacy.Database.ExecuteSqlRawAsync("DROP TABLE __EFMigrationsHistory;");
             legacy.Parks.Add(new Domain.Park { Name = "Legacy Park", District = "Old Town" });
             await legacy.SaveChangesAsync();
         }
@@ -36,6 +41,7 @@ public class DatabaseInitializerTests : IDisposable
 
         Assert.Empty(await db.Database.GetPendingMigrationsAsync());
         Assert.True(await db.Parks.AnyAsync(p => p.Name == "Legacy Park"));
+        Assert.Equal(0, await db.MaintenanceSchedules.CountAsync()); // later migration applied on top
     }
 
     public void Dispose()

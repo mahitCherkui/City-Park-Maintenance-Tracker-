@@ -50,6 +50,66 @@ namespace ParkOps.Api.Data.Migrations
                     b.ToTable("Crews");
                 });
 
+            modelBuilder.Entity("ParkOps.Api.Domain.MaintenanceSchedule", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Instructions")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("IntervalDays")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LastGeneratedAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("LastRequestId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double?>("Latitude")
+                        .HasColumnType("REAL");
+
+                    b.Property<int>("LeadDays")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double?>("Longitude")
+                        .HasColumnType("REAL");
+
+                    b.Property<DateTime>("NextDueUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ParkId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("SkippedCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ParkId");
+
+                    b.HasIndex("Active", "NextDueUtc");
+
+                    b.ToTable("MaintenanceSchedules");
+                });
+
             modelBuilder.Entity("ParkOps.Api.Domain.Park", b =>
                 {
                     b.Property<int>("Id")
@@ -160,6 +220,9 @@ namespace ParkOps.Api.Data.Migrations
                     b.Property<double>("Longitude")
                         .HasColumnType("REAL");
 
+                    b.Property<int?>("MaintenanceScheduleId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("ParkId")
                         .HasColumnType("INTEGER");
 
@@ -186,6 +249,13 @@ namespace ParkOps.Api.Data.Migrations
                     b.Property<DateTime>("SlaDueAtUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("Resident");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -204,6 +274,8 @@ namespace ParkOps.Api.Data.Migrations
                     b.HasIndex("AssignedCrewId");
 
                     b.HasIndex("DuplicateOfId");
+
+                    b.HasIndex("MaintenanceScheduleId");
 
                     b.HasIndex("ParkId");
 
@@ -259,6 +331,17 @@ namespace ParkOps.Api.Data.Migrations
                     b.ToTable("StaffUsers");
                 });
 
+            modelBuilder.Entity("ParkOps.Api.Domain.MaintenanceSchedule", b =>
+                {
+                    b.HasOne("ParkOps.Api.Domain.Park", "Park")
+                        .WithMany()
+                        .HasForeignKey("ParkId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Park");
+                });
+
             modelBuilder.Entity("ParkOps.Api.Domain.RequestEvent", b =>
                 {
                     b.HasOne("ParkOps.Api.Domain.ServiceRequest", null)
@@ -279,6 +362,11 @@ namespace ParkOps.Api.Data.Migrations
                         .WithMany()
                         .HasForeignKey("DuplicateOfId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ParkOps.Api.Domain.MaintenanceSchedule", null)
+                        .WithMany()
+                        .HasForeignKey("MaintenanceScheduleId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.HasOne("ParkOps.Api.Domain.Park", "Park")
                         .WithMany()

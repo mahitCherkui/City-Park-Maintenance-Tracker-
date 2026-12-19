@@ -48,6 +48,12 @@ builder.Services.AddScoped<SlaPolicy>();
 builder.Services.AddScoped<RequestService>();
 builder.Services.AddScoped<RoutePlanner>();
 builder.Services.AddScoped<CrewRecommender>();
+builder.Services.AddScoped<PreventiveMaintenanceService>();
+builder.Services.Configure<PreventiveMaintenanceOptions>(builder.Configuration.GetSection(PreventiveMaintenanceOptions.Section));
+if (builder.Configuration.GetValue("PreventiveMaintenance:Enabled", true))
+{
+    builder.Services.AddHostedService<PreventiveMaintenanceWorker>();
+}
 builder.Services.AddScoped<AnalyticsService>();
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddSingleton<SlaMonitorService>();
@@ -167,6 +173,7 @@ app.MapOpenApi();
 app.MapPublicEndpoints();
 app.MapAuthEndpoints();
 app.MapStaffEndpoints();
+app.MapScheduleEndpoints();
 
 // Liveness: the process is up. Readiness: DB reachable (dispatcher outage only degrades).
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });

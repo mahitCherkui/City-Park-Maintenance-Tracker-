@@ -28,6 +28,7 @@ public sealed class ParkOpsFactory : WebApplicationFactory<Program>
         builder.UseSetting("Seed:StaffPassword", Password);
         builder.UseSetting("Dispatcher:BaseUrl", "http://127.0.0.1:9");
         builder.UseSetting("Sla:MonitorEnabled", "false");
+        builder.UseSetting("PreventiveMaintenance:Enabled", "false");
         builder.UseSetting("RateLimiting:SubmitPerMinute", "1000");
         builder.UseSetting("RateLimiting:LoginPerMinute", "1000");
 

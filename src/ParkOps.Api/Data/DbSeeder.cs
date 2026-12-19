@@ -43,6 +43,32 @@ public static class DbSeeder
         }
         await db.SaveChangesAsync(ct);
 
+        if (!await db.MaintenanceSchedules.AnyAsync(ct))
+        {
+            var parks = await db.Parks.ToDictionaryAsync(p => p.Name, ct);
+            var start = DateTime.UtcNow.Date.AddDays(3);
+            if (parks.TryGetValue("Oak Hollow Playground", out var oak))
+                db.MaintenanceSchedules.Add(new MaintenanceSchedule
+                {
+                    ParkId = oak.Id, Category = IssueCategory.BrokenPlayEquipment, IntervalDays = 30, NextDueUtc = start,
+                    Title = "Monthly playground safety inspection",
+                    Instructions = "Check fall surfacing depth, fasteners, chains and pinch points per ASTM F1487."
+                });
+            if (parks.TryGetValue("Riverside Park", out var river))
+                db.MaintenanceSchedules.Add(new MaintenanceSchedule
+                {
+                    ParkId = river.Id, Category = IssueCategory.Irrigation, IntervalDays = 14, NextDueUtc = start.AddDays(2),
+                    Title = "Irrigation zone walk", Instructions = "Run each zone, fix broken heads, adjust coverage."
+                });
+            if (parks.TryGetValue("Civic Commons", out var civic))
+                db.MaintenanceSchedules.Add(new MaintenanceSchedule
+                {
+                    ParkId = civic.Id, Category = IssueCategory.Restroom, IntervalDays = 7, NextDueUtc = start, LeadDays = 1,
+                    Title = "Restroom deep clean", Instructions = "Full sanitize, restock, check fixtures and locks."
+                });
+            await db.SaveChangesAsync(ct);
+        }
+
         var bootstrapPassword = config["Seed:StaffPassword"];
         if (!string.IsNullOrWhiteSpace(bootstrapPassword) && !await db.StaffUsers.AnyAsync(ct))
         {

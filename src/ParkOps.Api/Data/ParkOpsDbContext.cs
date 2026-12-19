@@ -11,6 +11,7 @@ public class ParkOpsDbContext(DbContextOptions<ParkOpsDbContext> options) : DbCo
     public DbSet<ServiceRequest> ServiceRequests => Set<ServiceRequest>();
     public DbSet<RequestEvent> RequestEvents => Set<RequestEvent>();
     public DbSet<StaffUser> StaffUsers => Set<StaffUser>();
+    public DbSet<MaintenanceSchedule> MaintenanceSchedules => Set<MaintenanceSchedule>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -50,6 +51,8 @@ public class ParkOpsDbContext(DbContextOptions<ParkOpsDbContext> options) : DbCo
             e.Property(r => r.ResolutionNotes).HasMaxLength(2000);
             e.Property(r => r.Category).HasConversion<string>().HasMaxLength(32);
             e.Property(r => r.Status).HasConversion<string>().HasMaxLength(16);
+            e.Property(r => r.Source).HasConversion<string>().HasMaxLength(16).HasDefaultValue(RequestSource.Resident);
+            e.HasOne<MaintenanceSchedule>().WithMany().HasForeignKey(r => r.MaintenanceScheduleId).OnDelete(DeleteBehavior.SetNull);
             e.Property(r => r.ConcurrencyStamp).IsConcurrencyToken();
             e.Ignore(r => r.Location);
             e.Ignore(r => r.IsOpen);
@@ -74,6 +77,15 @@ public class ParkOpsDbContext(DbContextOptions<ParkOpsDbContext> options) : DbCo
             e.Property(ev => ev.FromStatus).HasConversion<string>().HasMaxLength(16);
             e.Property(ev => ev.ToStatus).HasConversion<string>().HasMaxLength(16);
             e.HasIndex(ev => new { ev.ServiceRequestId, ev.AtUtc });
+        });
+
+        b.Entity<MaintenanceSchedule>(e =>
+        {
+            e.Property(m => m.Title).HasMaxLength(120).IsRequired();
+            e.Property(m => m.Instructions).HasMaxLength(2000);
+            e.Property(m => m.Category).HasConversion<string>().HasMaxLength(32);
+            e.HasOne(m => m.Park).WithMany().HasForeignKey(m => m.ParkId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(m => new { m.Active, m.NextDueUtc });
         });
 
         b.Entity<StaffUser>(e =>
