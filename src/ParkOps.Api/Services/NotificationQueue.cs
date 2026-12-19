@@ -100,5 +100,38 @@ public sealed class NotificationQueue(ParkOpsDbContext db, IOptions<Notification
             .Select(g => new { g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.Key.ToString(), x => x.Count, ct);
 
+    /// <summary>Delivery health for supervisors. Recipients are masked: staff never need full contact details here.</summary>
+    public async Task<Contracts.NotificationHealthDto> HealthAsync(CancellationToken ct)
+    {
+        var now = Now;
+        var since = now.AddHours(-24);
+        var counts = await CountsAsync(ct);
+        var sent = await db.Notifications.AsNoTracking()
+            .Where(n => n.Status == NotificationStatus.Sent && n.SentAtUtc >= since)
+            .Select(n => new { n.CreatedAtUtc, n.SentAtUtc })
+            .ToListAsync(ct);
+        var minutes = sent.Select(n => (n.SentAtUtc!.Value - n.CreatedAtUtc).TotalMinutes).Order().ToList();
+        double? median = minutes.Count == 0 ? null : Math.Round(
+            minutes.Count % 2 == 1 ? minutes[minutes.Count / 2] : (minutes[minutes.Count / 2 - 1] + minutes[minutes.Count / 2]) / 2, 1);
+        var oldestPending = await db.Notifications.AsNoTracking()
+            .Where(n => n.Status == NotificationStatus.Pending || n.Status == NotificationStatus.Sending)
+            .OrderBy(n => n.CreatedAtUtc).Select(n => (DateTime?)n.CreatedAtUtc).FirstOrDefaultAsync(ct);
+        var failures = await db.Notifications.AsNoTracking()
+            .Where(n => n.Status == NotificationStatus.Failed)
+            .OrderByDescending(n => n.Id).Take(20)
+            .Join(db.ServiceRequests, n => n.ServiceRequestId, r => r.Id, (n, r) => new { n, r.TrackingCode })
+            .ToListAsync(ct);
+        return new Contracts.NotificationHealthDto(counts, sent.Count, median, oldestPending,
+            failures.Select(f => new Contracts.NotificationFailureDto(f.n.Id, f.TrackingCode, f.n.Channel.ToString(),
+                Mask(f.n.Recipient), f.n.Template, f.n.Attempts, f.n.LastError, f.n.CreatedAtUtc)).ToList());
+    }
+
+    public static string Mask(string recipient)
+    {
+        var at = recipient.IndexOf('@');
+        if (at > 0) return recipient[0] + "***" + recipient[at..];
+        return recipient.Length > 4 ? new string('*', recipient.Length - 4) + recipient[^4..] : "****";
+    }
+
     private static string? Truncate(string? s, int max) => s is null || s.Length <= max ? s : s[..max];
 }

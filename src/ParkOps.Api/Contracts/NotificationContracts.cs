@@ -14,3 +14,14 @@ public sealed record OutboxMessageDto(
 }
 
 public sealed record DeliveryResultDto(bool Success, string? ProviderMessageId, string? Error, bool Permanent = false);
+
+public sealed record NotificationFailureDto(
+    long Id, string TrackingCode, string Channel, string RecipientMasked, string Template,
+    int Attempts, string? LastError, DateTime CreatedAtUtc);
+
+public sealed record NotificationHealthDto(
+    IReadOnlyDictionary<string, int> ByStatus,
+    int SentLast24Hours,
+    double? MedianMinutesToSendLast24Hours,
+    DateTime? OldestPendingAtUtc,
+    IReadOnlyList<NotificationFailureDto> RecentFailures);

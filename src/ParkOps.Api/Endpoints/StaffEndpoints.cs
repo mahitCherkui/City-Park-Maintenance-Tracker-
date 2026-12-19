@@ -75,6 +75,10 @@ public static class StaffEndpoints
             .WithSummary("Optimized daily route for a crew's assigned work (Go dispatcher, with local fallback).")
             .Produces<CrewRouteDto>();
 
+        g.MapGet("/notifications/health", (NotificationQueue queue, CancellationToken ct) => queue.HealthAsync(ct))
+            .RequireAuthorization(SupervisorPolicy)
+            .WithSummary("Resident notification delivery health (recipients masked)");
+
         g.MapGet("/analytics/summary", (AnalyticsService svc, CancellationToken ct) => svc.SummaryAsync(ct))
             .RequireAuthorization(SupervisorPolicy)
             .WithName("AnalyticsSummary")

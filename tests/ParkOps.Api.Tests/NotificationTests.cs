@@ -150,6 +150,15 @@ public class NotificationTests : IClassFixture<ParkOpsFactory>
 
         var stats = await _notifier.GetFromJsonAsync<Dictionary<string, int>>("/internal/notifications/stats");
         Assert.Equal(1, stats!["Failed"]);
+
+        var supervisor = await _factory.StaffClientAsync();
+        var health = await supervisor.GetFromJsonAsync<NotificationHealthDto>("/api/staff/notifications/health", TestJson.Options);
+        var failure = Assert.Single(health!.RecentFailures);
+        Assert.Equal(r.TrackingCode, failure.TrackingCode);
+        Assert.Equal("r***@example.com", failure.RecipientMasked);
+        Assert.Equal(6, failure.Attempts);
+        Assert.Equal(HttpStatusCode.Forbidden,
+            (await (await _factory.StaffClientAsync("tech")).GetAsync("/api/staff/notifications/health")).StatusCode);
     }
 
     [Fact]
