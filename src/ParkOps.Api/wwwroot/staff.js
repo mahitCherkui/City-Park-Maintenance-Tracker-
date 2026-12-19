@@ -74,6 +74,7 @@
         <tr class="selectable ${selected?.id === r.id ? "selected" : ""}" data-id="${r.id}">
           <td class="prio">${r.priorityScore}</td>
           <td>${humanize(r.category)} ${r.isSafetyHazard ? '<span class="pill hazard">hazard</span>' : ""}
+              ${r.source === "Preventive" ? '<span class="pill prev">preventive</span>' : ""}
               ${r.reportCount > 1 ? `<span class="pill">×${r.reportCount}</span>` : ""}<div class="muted">${esc(r.trackingCode)}</div></td>
           <td>${esc(r.parkName ?? "Outside parks")}</td>
           <td><span class="pill">${humanize(r.status)}</span></td>

@@ -63,3 +63,4 @@ tr.selectable:hover, tr.selected { background: #eef3ea; }
 .code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 18px; font-weight: 700; }
 label.check { display: flex; gap: 8px; align-items: flex-start; color: var(--ink); font-size: 14px; }
 label.check input { width: auto; margin-top: 3px; }
+.pill.prev { background: #e3eefb; color: #1f4e8c; }
