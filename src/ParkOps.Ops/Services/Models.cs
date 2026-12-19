@@ -47,3 +47,14 @@ public static class Categories
         return new string([.. chars]);
     }
 }
+
+public sealed record AssetReliability(int FailuresLast365Days, int FailuresInReplacementWindow, int OpenNow,
+    DateTime? LastFailureAtUtc, double? MeanDaysBetweenFailures, bool ReplacementCandidate);
+
+public sealed record AssetItem(int Id, string Tag, string Name, string Kind, int ParkId, string? ParkName,
+    double Latitude, double Longitude, DateOnly? InstalledOn, bool Active, string? Notes, AssetReliability Reliability);
+
+public sealed record AssetFailure(Guid RequestId, string TrackingCode, string Category, string Status,
+    DateTime CreatedAtUtc, DateTime? ResolvedAtUtc, string? ResolutionNotes);
+
+public sealed record AssetDetail(AssetItem Asset, List<AssetFailure> History);

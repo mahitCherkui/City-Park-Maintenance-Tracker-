@@ -23,6 +23,9 @@ public sealed class ApiClient(HttpClient http, Session session, JsonSerializerOp
     public Task<Schedule> SetScheduleActiveAsync(int id, bool active) =>
         SendAsync<Schedule>(HttpMethod.Post, $"/api/staff/schedules/{id}/active", new { active });
     public Task<GenerationResult> GenerateDueAsync() => SendAsync<GenerationResult>(HttpMethod.Post, "/api/staff/schedules/generate");
+    public Task<List<AssetItem>> AssetsAsync(bool replacementOnly = false) =>
+        SendAsync<List<AssetItem>>(HttpMethod.Get, "/api/staff/assets" + (replacementOnly ? "?replacementOnly=true" : ""));
+    public Task<AssetDetail> AssetAsync(int id) => SendAsync<AssetDetail>(HttpMethod.Get, $"/api/staff/assets/{id}");
     public Task<NotificationHealth> NotificationHealthAsync() => SendAsync<NotificationHealth>(HttpMethod.Get, "/api/staff/notifications/health");
 
     private async Task<T> SendAsync<T>(HttpMethod method, string url, object? body = null, bool auth = true)

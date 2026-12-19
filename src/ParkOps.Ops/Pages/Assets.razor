@@ -1,0 +1,98 @@
+@page "/assets"
+@inject ApiClient Api
+
+<PageTitle>Assets · ParkOps</PageTitle>
+
+<div class="heading">
+    <h2>Asset reliability</h2>
+    <label class="inline"><input type="checkbox" @bind="_replacementOnly" @bind:after="LoadAsync" /> Replacement candidates only</label>
+</div>
+<ErrorBanner Message="@_error" Retry="LoadAsync" />
+
+@if (_assets is not null)
+{
+    var candidates = _assets.Count(a => a.Reliability.ReplacementCandidate);
+    @if (candidates > 0 && !_replacementOnly)
+    {
+        <div class="banner warnb">@candidates asset(s) failed 3 or more times in the last 180 days. Review them for replacement rather than another repair.</div>
+    }
+    <div class="grid side">
+        <section class="panel">
+            <table>
+                <thead><tr><th>Asset</th><th>Park</th><th class="num">Failures (180d)</th><th class="num">Year</th><th class="num">Avg. gap</th><th>Last failure</th><th class="num">Open</th></tr></thead>
+                <tbody>
+                    @foreach (var a in _assets)
+                    {
+                        <tr class="clickable @(a.Reliability.ReplacementCandidate ? "attention" : "") @(a.Id == _selected?.Asset.Id ? "selected" : "")"
+                            @onclick="() => SelectAsync(a.Id)" tabindex="0" @onkeydown="e => OnRowKeyAsync(e, a.Id)">
+                            <td><span class="code">@a.Tag</span> @a.Name<div class="muted small">@Categories.Humanize(a.Kind)</div></td>
+                            <td>@a.ParkName</td>
+                            <td class="num">@a.Reliability.FailuresInReplacementWindow</td>
+                            <td class="num">@(a.InstalledOn?.Year.ToString() ?? "—")</td>
+                            <td class="num">@(a.Reliability.MeanDaysBetweenFailures is { } d ? $"{d:0} d" : "—")</td>
+                            <td>@(a.Reliability.LastFailureAtUtc?.ToLocalTime().ToString("MMM d") ?? "—")</td>
+                            <td class="num">@a.Reliability.OpenNow</td>
+                        </tr>
+                    }
+                    @if (_assets.Count == 0) { <tr><td colspan="7" class="muted">No assets match.</td></tr> }
+                </tbody>
+            </table>
+        </section>
+
+        <section class="panel">
+            @if (_selected is { } s)
+            {
+                <h3><span class="code">@s.Asset.Tag</span> @s.Asset.Name</h3>
+                <p class="muted small">
+                    @Categories.Humanize(s.Asset.Kind) at @s.Asset.ParkName
+                    @if (s.Asset.InstalledOn is { } inst) { <span> · installed @inst.Year (@(DateTime.Today.Year - inst.Year) years)</span> }
+                </p>
+                <p>@s.Asset.Reliability.FailuresLast365Days failure(s) in the last year@(s.Asset.Reliability.MeanDaysBetweenFailures is { } gap ? $", about every {gap:0} days" : "").</p>
+                <h3>History</h3>
+                @if (s.History.Count == 0) { <p class="muted">No reports linked yet.</p> }
+                <ul class="history">
+                    @foreach (var h in s.History)
+                    {
+                        <li>
+                            <b>@h.CreatedAtUtc.ToLocalTime().ToString("MMM d, yyyy")</b> · @Categories.Humanize(h.Category)
+                            <span class="pill">@Categories.Humanize(h.Status)</span> <span class="code small">@h.TrackingCode</span>
+                            @if (h.ResolutionNotes is { Length: > 0 } n) { <div class="muted small">@n</div> }
+                        </li>
+                    }
+                </ul>
+            }
+            else
+            {
+                <p class="muted">Select an asset to see its failure history.</p>
+            }
+        </section>
+    </div>
+}
+else if (_error is null)
+{
+    <p class="muted">Loading…</p>
+}
+
+@code {
+    private List<AssetItem>? _assets;
+    private AssetDetail? _selected;
+    private bool _replacementOnly;
+    private string? _error;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        try { _assets = await Api.AssetsAsync(_replacementOnly); _error = null; }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException) { _error = ex.Message; }
+    }
+
+    private Task OnRowKeyAsync(KeyboardEventArgs e, int id) => e.Key is "Enter" or " " ? SelectAsync(id) : Task.CompletedTask;
+
+    private async Task SelectAsync(int id)
+    {
+        try { _selected = await Api.AssetAsync(id); _error = null; }
+        catch (Exception ex) when (ex is ApiException or HttpRequestException) { _error = ex.Message; }
+        StateHasChanged();
+    }
+}
