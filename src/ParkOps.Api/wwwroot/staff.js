@@ -92,7 +92,9 @@
     selected = r;
     document.querySelectorAll("#queue tr").forEach(tr => tr.classList.toggle("selected", tr.dataset.id === id));
 
-    const eligible = crews.filter(c => c.skills.includes(r.category));
+    const suggestions = isSupervisor() && r.status !== "Closed"
+      ? await api.get(`/api/staff/requests/${id}/crew-suggestions`).catch(() => [])
+      : [];
     $("detail").innerHTML = `
       <h2>${humanize(r.category)} · ${esc(r.trackingCode)}</h2>
       <p>${esc(r.description)}</p>
@@ -103,17 +105,24 @@
       <div class="row" style="margin-top:8px">
         ${r.allowedTransitions.filter(s => s !== "Assigned" && s !== "Duplicate").map(s => `<button class="secondary" data-to="${s}">${humanize(s)}</button>`).join("")}
       </div>
-      ${isSupervisor() && r.status !== "Closed" && eligible.length ? `
-        <div class="row" style="margin-top:8px">
-          <select id="assignTo">${eligible.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select>
-          <button id="assign">Assign crew</button>
-        </div>` : ""}
+      ${suggestions.length ? `
+        <label for="assignTo">Assign crew (best match first)</label>
+        <div class="row">
+          <select id="assignTo" style="flex:1">${suggestions.map(c =>
+            `<option value="${c.crewId}">${esc(c.crewName)} · score ${c.score}${c.fitsToday ? "" : " · over capacity"}</option>`).join("")}</select>
+          <button id="assign">Assign</button>
+        </div>
+        <ul class="muted" id="why">${suggestions[0].reasons.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
       <h2 style="margin-top:16px">History</h2>
       <ul class="timeline">${history.map(h => `<li>${when(h.atUtc)} · <b>${esc(h.actor)}</b> ${humanize(h.type)}
         ${h.toStatus ? `→ ${humanize(h.toStatus)}` : ""} ${h.note ? `<div class="muted">${esc(h.note)}</div>` : ""}</li>`).join("")}</ul>`;
 
     $("detail").querySelectorAll("button[data-to]").forEach(b => b.addEventListener("click", () => transition(b.dataset.to)));
     $("assign")?.addEventListener("click", assign);
+    $("assignTo")?.addEventListener("change", e => {
+      const pick = suggestions.find(x => x.crewId === Number(e.target.value));
+      $("why").innerHTML = pick.reasons.map(x => `<li>${esc(x)}</li>`).join("");
+    });
   }
 
   async function transition(to) {
