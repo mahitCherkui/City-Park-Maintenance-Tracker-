@@ -16,10 +16,10 @@ Ideas ranked by value to the parks department. Checked items are done.
 - [x] Go ops CLI replacing Bash backup/export scripts
 - [x] Resident notifications (C# outbox + Go notifier, SES/SNS)
 - [x] Blazor WebAssembly operations dashboard for supervisors
+- [x] Asset registry with auto-linking, failure history and repair-vs-replace flags
 
 ## Next
 - [ ] Photo attachments on reports (pre-signed S3 uploads, image size limits, EXIF stripping)
-- [ ] Asset registry (benches, lights, play structures) with failure history
 - [ ] OpenTelemetry traces across API → dispatcher
 - [ ] Load test (k6) for storm-morning intake bursts
 - [ ] Postgres + ALB + second instance for high availability (see ARCHITECTURE scaling path)

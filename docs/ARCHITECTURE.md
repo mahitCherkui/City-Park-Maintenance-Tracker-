@@ -19,6 +19,7 @@
 | **SQLite (WAL)** | System of record | Single-writer workload of this size fits comfortably; zero ops; online `.backup` + EBS snapshots |
 | **Caddy** | TLS (ACME), security headers, compression, hides internal routes | Automatic certificates without a load balancer |
 | **SLA monitor** | Breach detection and re-prioritization every 5 min | In-process `BackgroundService` avoids a second scheduler |
+| **Asset registry** (C#) | Links reports to the nearest matching asset (30 m, kind-aware); computes failures, mean days between failures and replacement flags | Turns individual complaints into maintenance history without extra work for residents or crews |
 | **Preventive maintenance worker** | Hourly: turns due schedules into work orders | Recurring work flows through the same queue, routing and SLA tracking |
 | **Notification outbox** (C#) | Writes resident messages in the same transaction as the status change; serves a lease-based claim/ack API on the private network | No lost or phantom notifications; delivery can fail without blocking staff |
 | **Notifier** (Go) | Claims, renders and sends via SES/SNS, reports results | Small static service; retries, de-duplication and provider error handling isolated from the API |

@@ -19,6 +19,8 @@ safety hazards sit behind litter in the queue, and crews drive back and forth ac
 - **Preventive maintenance schedules** (inspections, irrigation walks, deep cleans) generate work
   orders automatically, without stacking duplicates.
 - **Crew suggestions** rank qualified crews by proximity, spare capacity and nearby work.
+- An **asset registry** links each report to the light, play structure or restroom that failed,
+  so supervisors (and Tableau) can see repeat failures and decide whether to repair or replace.
 - **Resident notifications**: anyone who leaves an email or phone number (including people whose
   report was merged as a duplicate) gets a receipt and updates by email or SMS, delivered by a Go
   service from a transactional outbox.
@@ -118,12 +120,16 @@ and the OpenAPI document is at `/openapi/v1.json`.
 | GET | `/api/staff/analytics/summary` | supervisor | Backlog, SLA compliance, time to resolve |
 | GET | `/api/staff/analytics/hotspots` | supervisor | DBSCAN clusters |
 | GET/POST | `/api/staff/schedules` | supervisor | Preventive maintenance schedules (`/generate` runs now) |
+| GET | `/api/staff/assets` | staff | Asset registry with reliability metrics (`?replacementOnly=true`) |
+| POST | `/api/staff/assets`, `/{id}/retire` | supervisor | Register or retire an asset |
+| POST | `/api/staff/requests/{id}/asset` | staff | Link a request to the asset it is about |
+| GET | `/api/staff/notifications/health` | supervisor | Notification delivery health (recipients masked) |
 | GET | `/health/live`, `/health/ready` | ops | Liveness / readiness (DB + dispatcher) |
 
 ## Testing
 
 ```bash
-dotnet test                                   # 73 unit + integration tests
+dotnet test                                   # 78 unit + integration tests
 cd services/dispatcher && go test -race ./... # routing, clustering, HTTP, metrics
 cd services/ops && go test -race ./...        # backups, restores, exports vs. the real EF schema
 cd services/notifier && go test -race ./...   # templates, senders, retry/dedup worker
