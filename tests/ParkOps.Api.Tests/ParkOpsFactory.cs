@@ -18,6 +18,7 @@ public sealed class ParkOpsFactory : WebApplicationFactory<Program>
     public const string Password = "Test!Passw0rd";
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"parkops-test-{Guid.NewGuid():N}.db");
 
+    public const string InternalToken = "test-internal-token-0123456789";
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 6, 1, 8, 0, 0, TimeSpan.Zero));
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -26,6 +27,7 @@ public sealed class ParkOpsFactory : WebApplicationFactory<Program>
         builder.UseSetting("ConnectionStrings:ParkOps", $"Data Source={_dbPath}");
         builder.UseSetting("Jwt:SigningKey", "test-signing-key-that-is-at-least-32-bytes-long");
         builder.UseSetting("Seed:StaffPassword", Password);
+        builder.UseSetting("Notifications:InternalToken", InternalToken);
         builder.UseSetting("Dispatcher:BaseUrl", "http://127.0.0.1:9");
         builder.UseSetting("Sla:MonitorEnabled", "false");
         builder.UseSetting("PreventiveMaintenance:Enabled", "false");

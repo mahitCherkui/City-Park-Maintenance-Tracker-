@@ -10,8 +10,8 @@
 		-Server
 	}
 
-	# The dispatcher is internal only; never expose it at the edge.
-	@internal path /v1/* /metrics
+	# Service-to-service endpoints (dispatcher, notifier queue) are never exposed at the edge.
+	@internal path /v1/* /metrics /internal/*
 	respond @internal 404
 
 	reverse_proxy api:8080 {

@@ -50,6 +50,8 @@ builder.Services.AddScoped<RoutePlanner>();
 builder.Services.AddScoped<CrewRecommender>();
 builder.Services.AddScoped<PreventiveMaintenanceService>();
 builder.Services.Configure<PreventiveMaintenanceOptions>(builder.Configuration.GetSection(PreventiveMaintenanceOptions.Section));
+builder.Services.Configure<NotificationOptions>(builder.Configuration.GetSection(NotificationOptions.Section));
+builder.Services.AddScoped<NotificationQueue>();
 if (builder.Configuration.GetValue("PreventiveMaintenance:Enabled", true))
 {
     builder.Services.AddHostedService<PreventiveMaintenanceWorker>();
@@ -174,6 +176,7 @@ app.MapPublicEndpoints();
 app.MapAuthEndpoints();
 app.MapStaffEndpoints();
 app.MapScheduleEndpoints();
+app.MapInternalEndpoints();
 
 // Liveness: the process is up. Readiness: DB reachable (dispatcher outage only degrades).
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
