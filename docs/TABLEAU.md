@@ -6,7 +6,7 @@ and where chronic problems cluster. ParkOps feeds Tableau from a curated reporti
 analysts never touch the operational database and never see resident contact details.
 
 ```
-SQLite (EC2) ──nightly 02:45 UTC──► export-reporting.sh ──► S3  reporting/<table>/dt=YYYY-MM-DD/*.json.gz
+SQLite (EC2) ──nightly 02:45 UTC──► parkops-ops export (Go) ──► S3  reporting/<table>/dt=YYYY-MM-DD/*.json.gz
                                                               │
                                      Glue Data Catalog (partition projection, no crawlers)
                                                               │
@@ -39,12 +39,12 @@ past day is just `WHERE dt = that_day`.
 ## Trying it locally (no AWS)
 
 ```bash
-docker compose up -d                       # or run the API locally and file a few reports
-PARKOPS_DB=src/ParkOps.Api/parkops.dev.db REPORTING_OUT_DIR=./reporting-out deploy/export-reporting.sh
+cd services/ops
+go run ./cmd/parkops-ops export --db ../../src/ParkOps.Api/parkops.dev.db --dir ../../reporting-out --gzip=false
 ```
 
-Open `reporting-out/service_requests.json` with Tableau's **JSON file** connector (works in
-Tableau Public too) and relate `request_events.json` on `tracking_code`.
+Open `reporting-out/service_requests/dt=<today>/service_requests.json` with Tableau's **JSON
+file** connector (works in Tableau Public too) and relate `request_events.json` on `tracking_code`.
 
 ## Data dictionary
 
@@ -55,6 +55,7 @@ Tableau Public too) and relate `request_events.json` on `tracking_code`.
 | tracking_code | string | Public reference, e.g. `PK-7K3M9Q2X`. Join key. |
 | category | string | `FallenTree`, `BrokenPlayEquipment`, `Lighting`, … |
 | status | string | `Submitted` → `Triaged` → `Assigned` → `InProgress` → `Resolved` → `Closed` (or `Rejected`) |
+| source | string | `Resident` report or `Preventive` scheduled maintenance |
 | is_open | boolean | Submitted/Triaged/Assigned/InProgress |
 | is_safety_hazard | boolean | Resident or staff flagged a hazard (SLA capped at 4h) |
 | priority_score | int | 0–100, see `PriorityCalculator` |

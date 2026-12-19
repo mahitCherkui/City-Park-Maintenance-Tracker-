@@ -25,6 +25,7 @@ step output; it contains `deploy.sh` logs and the last 80 API log lines.
 | `rollback to <tag> succeeded` | New release unhealthy; old one restored | Site is up. Fix forward on a branch; reproduce with `docker compose up` locally |
 | `Jwt:SigningKey must be at least 32 bytes` | SSM parameter missing/short | `aws ssm put-parameter --name /parkops/prod/jwt-signing-key --type SecureString --overwrite --value "$(openssl rand -hex 32)"`, then redeploy |
 | `unable to open database file` | `/opt/parkops/data` permissions | `sudo chown 1654:1654 /opt/parkops/data` |
+| `Applying N migration(s)` then crash | Bad migration | Rollback restores the old image; restore the `pre-deploy-<tag>` backup (§4) since migrations are forward-only |
 | `pull access denied` / `manifest unknown` | Image not pushed or wrong tag | Check ECR for the tag; re-run the Deploy workflow |
 | `no space left on device` | Old images/logs | `sudo docker system prune -af --filter until=72h` |
 | SSM step timed out | Host unreachable or SSM agent down | Check EC2 status checks; reboot via console if needed |
@@ -61,22 +62,22 @@ do not alarm.
 
 ## 4. Restore the database
 
-Backups: S3 `backup-bucket/sqlite/*.db.gz` nightly and before every deploy; daily EBS snapshots
-(7 days) as a second path.
+Backups: S3 `backup-bucket/sqlite/*.db.gz` nightly (02:15 UTC) and before every deploy, made by
+the Go `parkops-ops` tool; daily EBS snapshots (7 days) are a second path.
 
 ```bash
 cd /opt/parkops
+OPS="sudo docker compose --project-directory /opt/parkops -f docker-compose.prod.yml --profile ops run --rm ops"
+$OPS list-backups --bucket "$(cat backup-bucket)" | head
 sudo docker compose -f docker-compose.prod.yml stop api
-aws s3 ls "s3://$(cat backup-bucket)/sqlite/" | tail
-aws s3 cp "s3://$(cat backup-bucket)/sqlite/<file>.db.gz" /tmp/restore.db.gz
-gunzip /tmp/restore.db.gz && sqlite3 /tmp/restore.db 'PRAGMA integrity_check;'   # must print ok
-sudo mv data/parkops.db "data/parkops.db.broken.$(date +%s)"; sudo rm -f data/parkops.db-wal data/parkops.db-shm
-sudo mv /tmp/restore.db data/parkops.db && sudo chown 1654:1654 data/parkops.db
+$OPS restore --bucket "$(cat backup-bucket)" --key sqlite/<timestamp>-<label>.db.gz
 sudo docker compose -f docker-compose.prod.yml start api
 ```
 
-Reports filed after the backup are lost; check CloudWatch logs for `New ... request` lines to
-re-enter them if needed.
+`restore` refuses backups that fail `PRAGMA integrity_check` and keeps the replaced database
+beside it as `parkops.db.replaced-<timestamp>`. On start-up the API applies any newer
+migrations to the restored file. Reports filed after the backup are lost; search CloudWatch
+for `New ... request` log lines to re-enter them.
 
 ## 5. Rotate the JWT signing key
 
@@ -96,8 +97,8 @@ Supervisors can bulk-reject from the staff console.
 
 ## 7. Tableau dashboards stale
 
-1. Host: `tail /var/log/parkops-reporting.log`. The export runs 02:45 UTC.
-2. Re-run manually: `sudo /opt/parkops/export-reporting.sh`.
+1. CloudWatch log group `/parkops/ops` shows each nightly run (02:45 UTC) and row counts.
+2. Re-run manually: `$OPS export --bucket "$(cat /opt/parkops/reporting-bucket)"` (see §4 for `$OPS`).
 3. Athena: `SELECT max(dt) FROM service_requests` in the reporting workgroup.
 4. Tableau Cloud: check the extract refresh schedule (should be after 04:00 UTC).
 

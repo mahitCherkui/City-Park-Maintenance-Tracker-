@@ -16,6 +16,9 @@ safety hazards sit behind litter in the queue, and crews drive back and forth ac
 - A **Go dispatcher** plans each crew's day: priority-weighted insertion + 2-opt + relocate,
   fitting work into the shift and protecting SLA-critical jobs.
 - A **background SLA monitor** flags breaches and re-scores ageing work.
+- **Preventive maintenance schedules** (inspections, irrigation walks, deep cleans) generate work
+  orders automatically, without stacking duplicates.
+- **Crew suggestions** rank qualified crews by proximity, spare capacity and nearby work.
 - **DBSCAN hotspot analysis** finds chronic problem areas for capital planning.
 - **Tableau** dashboards report backlog, SLA compliance and crew throughput from a PII-free
   reporting lake (S3 → Glue → Athena).
@@ -52,8 +55,9 @@ More detail in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 | Area | Choice |
 |---|---|
-| API | C#, ASP.NET Core 10 minimal APIs, EF Core 10 + SQLite (WAL), JWT bearer auth, rate limiting, ProblemDetails, OpenAPI |
+| API | C#, ASP.NET Core 10 minimal APIs, EF Core 10 + SQLite (WAL) with migrations, background workers (SLA monitor, preventive maintenance), JWT auth, rate limiting, ProblemDetails, OpenAPI |
 | Optimization service | Go 1.27 standard library only: priority-insertion + 2-opt/relocate VRP heuristic, grid-indexed DBSCAN, Prometheus metrics |
+| Ops tooling | Go CLI `parkops-ops`: pure-Go SQLite snapshots, verified backups/restores, Tableau exports, AWS SDK for Go v2 |
 | Resilience | `Microsoft.Extensions.Http.Resilience` (timeouts, retries with jitter, circuit breaker) + local greedy fallback planner |
 | Web UI | Vanilla HTML/JS + Leaflet, served by the API (no build step) |
 | Containers | Multi-stage Dockerfiles, non-root .NET image, distroless Go image, Caddy edge |
@@ -105,13 +109,15 @@ and the OpenAPI document is at `/openapi/v1.json`.
 | GET | `/api/staff/crews/{id}/route` | crew / supervisor | Optimized day plan (Go), with fallback |
 | GET | `/api/staff/analytics/summary` | supervisor | Backlog, SLA compliance, time to resolve |
 | GET | `/api/staff/analytics/hotspots` | supervisor | DBSCAN clusters |
+| GET/POST | `/api/staff/schedules` | supervisor | Preventive maintenance schedules (`/generate` runs now) |
 | GET | `/health/live`, `/health/ready` | ops | Liveness / readiness (DB + dispatcher) |
 
 ## Testing
 
 ```bash
-dotnet test                                   # 50 unit + integration tests
+dotnet test                                   # 57 unit + integration tests
 cd services/dispatcher && go test -race ./... # routing, clustering, HTTP, metrics
+cd services/ops && go test -race ./...        # backups, restores, exports vs. the real EF schema
 go test -bench . ./internal/...               # optimizer and DBSCAN benchmarks
 ```
 
@@ -137,7 +143,8 @@ What's next: [docs/ROADMAP.md](docs/ROADMAP.md)
 src/ParkOps.Api/          ASP.NET Core API, EF Core model, web UI (wwwroot)
 tests/ParkOps.Api.Tests/  xUnit unit + integration tests
 services/dispatcher/      Go route optimizer and hotspot service
-deploy/                   Compose (prod), Caddyfile, deploy/backup/export scripts
+services/ops/             Go CLI: backups, restores, Tableau exports
+deploy/                   Compose (prod), Caddyfile, deploy script
 infra/terraform/          AWS infrastructure
 reporting/                Athena views for Tableau
 scripts/                  Smoke test

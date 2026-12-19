@@ -18,6 +18,8 @@
 | **SQLite (WAL)** | System of record | Single-writer workload of this size fits comfortably; zero ops; online `.backup` + EBS snapshots |
 | **Caddy** | TLS (ACME), security headers, compression, hides internal routes | Automatic certificates without a load balancer |
 | **SLA monitor** | Breach detection and re-prioritization every 5 min | In-process `BackgroundService` avoids a second scheduler |
+| **Preventive maintenance worker** | Hourly: turns due schedules into work orders | Recurring work flows through the same queue, routing and SLA tracking |
+| **parkops-ops** (Go CLI) | Verified backups/restores, Tableau exports | Static binary run from cron/deploy; tested against the schema generated from EF migrations |
 | **Reporting lake** | Nightly PII-free snapshots → S3 → Glue → Athena → Tableau | Analytics load never touches the live DB |
 
 ## Request lifecycle

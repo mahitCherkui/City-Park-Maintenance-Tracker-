@@ -11,12 +11,13 @@ Ideas ranked by value to the parks department. Checked items are done.
 - [x] Docker, Terraform (EC2/ECR/S3/IAM/OIDC/CloudWatch), CI/CD with rollback
 - [x] Tableau reporting lake (S3 → Glue → Athena)
 - [x] Crew auto-suggest ranked by proximity, spare capacity and route synergy
+- [x] EF Core migrations with baselining and CI drift check
+- [x] Preventive maintenance schedules
+- [x] Go ops CLI replacing Bash backup/export scripts
 
 ## Next
 - [ ] Photo attachments on reports (pre-signed S3 uploads, image size limits, EXIF stripping)
 - [ ] Resident notifications on status change (SES e-mail / SNS SMS) using the stored contact
-- [ ] EF Core migrations instead of `EnsureCreated`, with a migration step in deploy
-- [ ] Preventive maintenance schedules (recurring work orders per asset)
 - [ ] Asset registry (benches, lights, play structures) with failure history
 - [ ] OpenTelemetry traces across API → dispatcher
 - [ ] Load test (k6) for storm-morning intake bursts
