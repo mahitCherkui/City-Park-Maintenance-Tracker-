@@ -19,6 +19,8 @@
 | **Caddy** | TLS (ACME), security headers, compression, hides internal routes | Automatic certificates without a load balancer |
 | **SLA monitor** | Breach detection and re-prioritization every 5 min | In-process `BackgroundService` avoids a second scheduler |
 | **Preventive maintenance worker** | Hourly: turns due schedules into work orders | Recurring work flows through the same queue, routing and SLA tracking |
+| **Notification outbox** (C#) | Writes resident messages in the same transaction as the status change; serves a lease-based claim/ack API on the private network | No lost or phantom notifications; delivery can fail without blocking staff |
+| **Notifier** (Go) | Claims, renders and sends via SES/SNS, reports results | Small static service; retries, de-duplication and provider error handling isolated from the API |
 | **parkops-ops** (Go CLI) | Verified backups/restores, Tableau exports | Static binary run from cron/deploy; tested against the schema generated from EF migrations |
 | **Reporting lake** | Nightly PII-free snapshots → S3 → Glue → Athena → Tableau | Analytics load never touches the live DB |
 
@@ -107,3 +109,32 @@ The current design is sized for one city on one host. When that stops being true
 2. Move the SLA monitor to a single-leader worker (or EventBridge Scheduler + Lambda).
 3. Run the dispatcher as its own autoscaled service; it is already stateless.
 4. Swap the nightly export for change-data-capture into the lake.
+
+## Notification delivery
+
+```mermaid
+sequenceDiagram
+  participant S as Staff console
+  participant A as API (C#)
+  participant DB as SQLite
+  participant N as Notifier (Go)
+  participant P as SES / SNS
+  S->>A: POST /status (Resolved)
+  A->>DB: one transaction: status + event + outbox rows (one per subscriber)
+  loop every 5 s (immediately when a batch is full)
+    N->>A: POST /internal/notifications/claim
+    A->>DB: mark Sending, lease 120 s, attempts+1
+    A-->>N: messages
+    N->>P: send rendered email / SMS
+    N->>A: POST /{id}/result (success | transient | permanent)
+  end
+```
+
+- **At-least-once.** A crash between send and ack leaves the lease to expire and the message to be
+  re-claimed. The notifier remembers recently sent ids and re-acks instead of sending twice.
+- **Retries.** Transient failures back off 30 s × 2ⁿ (capped at 1 h) for up to 6 attempts. Rejected
+  addresses, opted-out numbers and unknown templates fail permanently straight away.
+- **Privacy.** Payloads carry only the tracking code, category, park, status and (for "resolved") the
+  resolution summary. Logs mask recipients. SES suppresses bounced and complaining addresses.
+- **Security.** `/internal/*` needs a 48-character token from SSM (compared in constant time), is
+  excluded from OpenAPI and returns 404 at the Caddy edge.

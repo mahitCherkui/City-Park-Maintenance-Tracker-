@@ -19,6 +19,9 @@ safety hazards sit behind litter in the queue, and crews drive back and forth ac
 - **Preventive maintenance schedules** (inspections, irrigation walks, deep cleans) generate work
   orders automatically, without stacking duplicates.
 - **Crew suggestions** rank qualified crews by proximity, spare capacity and nearby work.
+- **Resident notifications**: anyone who leaves an email or phone number (including people whose
+  report was merged as a duplicate) gets a receipt and updates by email or SMS, delivered by a Go
+  service from a transactional outbox.
 - **DBSCAN hotspot analysis** finds chronic problem areas for capital planning.
 - **Tableau** dashboards report backlog, SLA compliance and crew throughput from a PII-free
   reporting lake (S3 → Glue → Athena).
@@ -40,9 +43,12 @@ flowchart LR
     A -->|EF Core| D[(SQLite WAL<br/>/opt/parkops/data)]
     A -->|HTTP + resilience| G[Dispatcher<br/>Go: routing + DBSCAN]
     A -.-> M[SLA monitor<br/>BackgroundService]
+    N[Notifier<br/>Go: outbox delivery] -->|claim / ack| A
   end
-  D -->|nightly backup| B[(S3 backups)]
-  D -->|nightly export| L[(S3 reporting lake)]
+  N -->|email| SES[Amazon SES]
+  N -->|SMS| SNS[Amazon SNS]
+  D -->|parkops-ops backup| B[(S3 backups)]
+  D -->|parkops-ops export| L[(S3 reporting lake)]
   L --> GL[Glue catalog] --> AT[Athena] --> T[Tableau]
   GH[GitHub Actions] -->|OIDC| ECR[(ECR)]
   GH -->|SSM Run Command| EC2
@@ -57,6 +63,7 @@ More detail in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 |---|---|
 | API | C#, ASP.NET Core 10 minimal APIs, EF Core 10 + SQLite (WAL) with migrations, background workers (SLA monitor, preventive maintenance), JWT auth, rate limiting, ProblemDetails, OpenAPI |
 | Optimization service | Go 1.27 standard library only: priority-insertion + 2-opt/relocate VRP heuristic, grid-indexed DBSCAN, Prometheus metrics |
+| Notifications | Transactional outbox in C# + Go notifier: lease-based claiming, retries with backoff, SES email / SNS SMS, AWS SDK for Go v2 |
 | Ops tooling | Go CLI `parkops-ops`: pure-Go SQLite snapshots, verified backups/restores, Tableau exports, AWS SDK for Go v2 |
 | Resilience | `Microsoft.Extensions.Http.Resilience` (timeouts, retries with jitter, circuit breaker) + local greedy fallback planner |
 | Web UI | Vanilla HTML/JS + Leaflet, served by the API (no build step) |
@@ -115,9 +122,10 @@ and the OpenAPI document is at `/openapi/v1.json`.
 ## Testing
 
 ```bash
-dotnet test                                   # 57 unit + integration tests
+dotnet test                                   # 69 unit + integration tests
 cd services/dispatcher && go test -race ./... # routing, clustering, HTTP, metrics
 cd services/ops && go test -race ./...        # backups, restores, exports vs. the real EF schema
+cd services/notifier && go test -race ./...   # templates, senders, retry/dedup worker
 go test -bench . ./internal/...               # optimizer and DBSCAN benchmarks
 ```
 
@@ -144,6 +152,7 @@ src/ParkOps.Api/          ASP.NET Core API, EF Core model, web UI (wwwroot)
 tests/ParkOps.Api.Tests/  xUnit unit + integration tests
 services/dispatcher/      Go route optimizer and hotspot service
 services/ops/             Go CLI: backups, restores, Tableau exports
+services/notifier/        Go service: delivers resident email/SMS from the outbox
 deploy/                   Compose (prod), Caddyfile, deploy script
 infra/terraform/          AWS infrastructure
 reporting/                Athena views for Tableau

@@ -14,10 +14,10 @@ Ideas ranked by value to the parks department. Checked items are done.
 - [x] EF Core migrations with baselining and CI drift check
 - [x] Preventive maintenance schedules
 - [x] Go ops CLI replacing Bash backup/export scripts
+- [x] Resident notifications (C# outbox + Go notifier, SES/SNS)
 
 ## Next
 - [ ] Photo attachments on reports (pre-signed S3 uploads, image size limits, EXIF stripping)
-- [ ] Resident notifications on status change (SES e-mail / SNS SMS) using the stored contact
 - [ ] Asset registry (benches, lights, play structures) with failure history
 - [ ] OpenTelemetry traces across API → dispatcher
 - [ ] Load test (k6) for storm-morning intake bursts

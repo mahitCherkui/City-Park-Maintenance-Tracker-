@@ -102,7 +102,24 @@ Supervisors can bulk-reject from the staff console.
 3. Athena: `SELECT max(dt) FROM service_requests` in the reporting workgroup.
 4. Tableau Cloud: check the extract refresh schedule (should be after 04:00 UTC).
 
-## 8. Escalation
+## 8. Notifications not arriving
+
+```bash
+TOKEN=$(sudo grep NOTIFIER_INTERNAL_TOKEN /opt/parkops/notifier.env | cut -d= -f2)
+sudo docker compose -f /opt/parkops/docker-compose.prod.yml exec api \
+  curl -s -H "X-Internal-Token: $TOKEN" http://localhost:8080/internal/notifications/stats
+```
+
+| Observation | Cause | Action |
+|---|---|---|
+| `Pending` keeps growing, notifier `/healthz` 503 | Notifier can't reach the API or the token differs | `docker compose logs notifier`; redeploy so both env files are re-rendered from SSM |
+| `Failed` rising, `MessageRejected` in logs | SES sandbox or unverified domain | Publish the `ses_dkim_records` output in DNS; request SES production access |
+| `OptedOut` / `InvalidParameter` | Resident replied STOP or gave a bad number | Expected; these fail permanently and are not retried |
+| Logs say `log sender, not delivered` | `notification_email_from` / `notification_sms_enabled` not set, or the host predates them | Set the Terraform variables; on an existing host write `/opt/parkops/notifier.settings` (see `user_data.sh.tftpl`) and redeploy |
+
+Rotate the shared token like the JWT key (§5) using `notifier-internal-token`; the next deploy updates both services together.
+
+## 9. Escalation
 
 Parks IT on-call → platform owner. Safety-critical backlog (open hazards past SLA) is visible in
 the staff console KPI tiles and must be phoned to the Parks Operations duty supervisor.
