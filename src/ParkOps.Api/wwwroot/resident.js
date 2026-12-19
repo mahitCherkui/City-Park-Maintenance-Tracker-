@@ -67,4 +67,12 @@
     }
     out.classList.remove("hidden");
   });
+
+  // Links in notification emails/SMS open the page with ?code=PK-XXXXXXXX: look it up straight away.
+  const linked = new URLSearchParams(location.search).get("code");
+  if (linked && /^PK-[A-Z0-9]{8}$/i.test(linked)) {
+    document.getElementById("code").value = linked.toUpperCase();
+    document.getElementById("track").requestSubmit();
+    document.getElementById("track").scrollIntoView({ behavior: "smooth" });
+  }
 })();
