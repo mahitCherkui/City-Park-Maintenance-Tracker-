@@ -102,6 +102,7 @@
       <p>${esc(r.description)}</p>
       <p class="muted">${esc(r.parkName ?? "Outside park boundaries")} · priority ${r.priorityScore} · ${r.reportCount} report(s)
         ${r.assignedCrewName ? `· crew: ${esc(r.assignedCrewName)}` : ""}</p>
+      ${r.assetTag ? `<p class="muted">Asset <b>${esc(r.assetTag)}</b> ${esc(r.assetName ?? "")}${isSupervisor() ? ` · <a href="/ops/assets">failure history</a>` : ""}</p>` : ""}
       ${r.reporterContact ? `<p class="muted">Reporter contact: ${esc(r.reporterContact)}</p>` : ""}
       <label for="note">Note</label><textarea id="note" placeholder="Work done, reason, etc."></textarea>
       <div class="row" style="margin-top:8px">
