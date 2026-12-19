@@ -34,6 +34,12 @@ jobs:
           --results-directory TestResults
       - name: Model and migrations are in sync
         run: dotnet tool restore && dotnet ef migrations has-pending-model-changes --project src/ParkOps.Api --no-build --configuration Release
+      - name: Published site keeps the resident page and the Blazor dashboard apart
+        run: |
+          dotnet publish src/ParkOps.Api --no-build --configuration Release -o /tmp/pub
+          grep -q "Report a Park Issue" /tmp/pub/wwwroot/index.html || (echo "::error::wwwroot/index.html is not the resident page" && exit 1)
+          grep -q '<base href="/ops/"' /tmp/pub/wwwroot/ops/index.html || (echo "::error::dashboard index.html missing from /ops" && exit 1)
+          test -f /tmp/pub/wwwroot/ops/_framework/blazor.webassembly.js
       - name: Go ops test schema matches EF Core migrations
         run: |
           dotnet ef migrations script --project src/ParkOps.Api --no-build --configuration Release --output /tmp/schema.sql
