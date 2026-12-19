@@ -19,7 +19,31 @@ public sealed class RequestService(
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
+    private const int MaxSubmitAttempts = 4;
+
+    /// <summary>
+    /// Files a resident report. When several people report the same problem at once, their merges
+    /// race on the request's concurrency stamp; a resident must never lose a report to that, so the
+    /// submission is retried from a clean state (re-running duplicate detection) a few times.
+    /// </summary>
     public async Task<SubmitResultDto> SubmitAsync(SubmitRequestDto dto, CancellationToken ct)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await SubmitOnceAsync(dto, ct);
+            }
+            catch (DbUpdateException ex) when (attempt < MaxSubmitAttempts)
+            {
+                db.ChangeTracker.Clear();
+                logger.LogInformation("Submission collided with a concurrent update (attempt {Attempt}): {Error}", attempt, ex.GetType().Name);
+                await Task.Delay(TimeSpan.FromMilliseconds(Random.Shared.Next(5, 25) * attempt), ct);
+            }
+        }
+    }
+
+    private async Task<SubmitResultDto> SubmitOnceAsync(SubmitRequestDto dto, CancellationToken ct)
     {
         var point = new GeoPoint(dto.Latitude, dto.Longitude);
         var now = Now;

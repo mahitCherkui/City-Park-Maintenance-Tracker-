@@ -57,6 +57,20 @@ public class ApiIntegrationTests : IClassFixture<ParkOpsFactory>
     }
 
     [Fact]
+    public async Task Simultaneous_reports_of_the_same_issue_all_succeed_and_merge()
+    {
+        var first = await SubmitAsync(IssueCategory.Vegetation, 40.0305, -105.2700);
+        var tasks = Enumerable.Range(0, 12).Select(i => _public.PostAsJsonAsync("/api/requests",
+            new SubmitRequestDto(IssueCategory.Vegetation, "Branches over the trail, storm damage", 40.0305 + i * 1e-6, -105.2700, false, null),
+            TestJson.Options));
+        var responses = await Task.WhenAll(tasks);
+
+        Assert.All(responses, r => Assert.True(r.IsSuccessStatusCode, $"{(int)r.StatusCode}: {r.Content.ReadAsStringAsync().Result}"));
+        var view = await _public.GetFromJsonAsync<PublicRequestDto>($"/api/requests/{first.TrackingCode}", TestJson.Options);
+        Assert.Equal(13, view!.ReportCount); // no report lost to a concurrency conflict
+    }
+
+    [Fact]
     public async Task Different_category_at_same_spot_is_not_merged()
     {
         var a = await SubmitAsync(IssueCategory.Graffiti, 40.0110, -105.2710);
