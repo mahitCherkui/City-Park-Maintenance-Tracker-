@@ -29,6 +29,8 @@ code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/api/staff/requests")
 
 code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/v1/routes/optimize" -X POST)
 [[ "$code" == "404" ]] || fail "dispatcher must not be exposed at the edge (got $code)"
+code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/internal/notifications/claim" -X POST)
+[[ "$code" == "404" ]] || fail "internal notification API must not be exposed at the edge (got $code)"
 
 if [[ "$MODE" != "--read-only" ]]; then
   created=$(curl -fsS -X POST "$BASE/api/requests" -H 'Content-Type: application/json' \

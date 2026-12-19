@@ -70,6 +70,14 @@ jobs:
           build-args: VERSION=${{ steps.meta.outputs.tag }}
           provenance: false
           cache-from: type=gha,scope=ops
+      - uses: docker/build-push-action@v6
+        with:
+          context: services/notifier
+          push: true
+          tags: ${{ vars.ECR_REGISTRY }}/parkops-notifier:${{ steps.meta.outputs.tag }}
+          build-args: VERSION=${{ steps.meta.outputs.tag }}
+          provenance: false
+          cache-from: type=gha,scope=notifier
 
   deploy:
     name: Deploy to EC2

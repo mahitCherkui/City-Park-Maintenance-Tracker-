@@ -54,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        module: [dispatcher, ops]
+        module: [dispatcher, ops, notifier]
     defaults:
       run:
         working-directory: services/${{ matrix.module }}
@@ -130,13 +130,39 @@ jobs:
           tags: parkops-ops:ci
           cache-from: type=gha,scope=ops
           cache-to: type=gha,mode=max,scope=ops
+      - name: Build notifier image
+        uses: docker/build-push-action@v6
+        with:
+          context: services/notifier
+          push: false
+          load: true
+          tags: parkops-notifier:ci
+          cache-from: type=gha,scope=notifier
+          cache-to: type=gha,mode=max,scope=notifier
       - name: End-to-end smoke test (compose)
         env:
           API_IMAGE: parkops-api:ci
           DISPATCHER_IMAGE: parkops-dispatcher:ci
+          NOTIFIER_IMAGE: parkops-notifier:ci
         run: |
           docker compose up -d --no-build
           ./scripts/smoke-test.sh http://localhost:8080
+      - name: Notification flows from the C# outbox through the Go notifier
+        env:
+          API_IMAGE: parkops-api:ci
+          DISPATCHER_IMAGE: parkops-dispatcher:ci
+          NOTIFIER_IMAGE: parkops-notifier:ci
+        run: |
+          code=$(curl -fsS -X POST http://localhost:8080/api/requests -H 'Content-Type: application/json' \
+            -d '{"category":"Litter","description":"CI notification check near the pond","latitude":40.0128,"longitude":-105.2745,"reporterContact":"ci@example.com"}' | jq -r .trackingCode)
+          for i in $(seq 1 20); do
+            if docker compose logs notifier | grep -q "PK-${code#PK-}"; then
+              docker compose logs notifier | grep "notification delivered" | tail -1
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::notifier did not deliver the receipt for $code" && exit 1
       - name: Compose logs on failure
         if: failure()
         run: docker compose logs --tail=200
