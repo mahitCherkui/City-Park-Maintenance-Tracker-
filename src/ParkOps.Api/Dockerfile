@@ -11,7 +11,7 @@ COPY src/ParkOps.Api/ src/ParkOps.Api/
 ARG VERSION=dev
 RUN --mount=type=cache,target=/root/.nuget/packages \
     dotnet publish src/ParkOps.Api/ParkOps.Api.csproj -c Release -o /app --no-restore \
-      /p:Version=${VERSION#v} /p:UseAppHost=false
+      /p:InformationalVersion=${VERSION} /p:UseAppHost=false
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
 ARG VERSION=dev
