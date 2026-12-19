@@ -47,6 +47,7 @@ builder.Services.AddScoped<DuplicateDetector>();
 builder.Services.AddScoped<SlaPolicy>();
 builder.Services.AddScoped<RequestService>();
 builder.Services.AddScoped<RoutePlanner>();
+builder.Services.AddScoped<CrewRecommender>();
 builder.Services.AddScoped<AnalyticsService>();
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddSingleton<SlaMonitorService>();

@@ -93,3 +93,14 @@ public sealed record PagedResult<T>(IReadOnlyList<T> Items, int Page, int PageSi
 public sealed record ParkDto(int Id, string Name, string District, double AreaAcres, double CenterLatitude, double CenterLongitude, int OpenRequests);
 
 public sealed record CrewDto(int Id, string Name, IReadOnlyList<IssueCategory> Skills, double DepotLatitude, double DepotLongitude, int ShiftMinutes, int OpenAssignments);
+
+public sealed record CrewSuggestionDto(
+    int CrewId,
+    string CrewName,
+    double Score,
+    double DistanceKm,
+    int OpenAssignments,
+    int CommittedMinutes,
+    int ShiftMinutes,
+    bool FitsToday,
+    IReadOnlyList<string> Reasons);

@@ -213,6 +213,32 @@ public class ApiIntegrationTests : IClassFixture<ParkOpsFactory>
     }
 
     [Fact]
+    public async Task Crew_suggestions_only_include_qualified_crews_ranked_by_score()
+    {
+        var staff = await _factory.StaffClientAsync();
+        var submitted = await SubmitAsync(IssueCategory.Vegetation, 40.0306, -105.2780);
+        var req = await FindStaffAsync(staff, submitted.TrackingCode);
+
+        var suggestions = await staff.GetFromJsonAsync<List<CrewSuggestionDto>>($"/api/staff/requests/{req.Id}/crew-suggestions", TestJson.Options);
+
+        // Vegetation: North Grounds and Forestry are equipped; Facilities is not.
+        Assert.Equal(2, suggestions!.Count);
+        Assert.DoesNotContain(suggestions, s => s.CrewName.StartsWith("Facilities"));
+        Assert.Equal(suggestions.OrderByDescending(s => s.Score).Select(s => s.CrewId), suggestions.Select(s => s.CrewId));
+        // The Forestry depot is ~0.2 km away at the greenway; it should win.
+        Assert.StartsWith("Forestry", suggestions[0].CrewName);
+        Assert.All(suggestions, s => Assert.NotEmpty(s.Reasons));
+    }
+
+    [Fact]
+    public async Task Crew_suggestions_require_supervisor()
+    {
+        var tech = await _factory.StaffClientAsync("tech");
+        var resp = await tech.GetAsync($"/api/staff/requests/{Guid.NewGuid()}/crew-suggestions");
+        Assert.Equal(HttpStatusCode.Forbidden, resp.StatusCode);
+    }
+
+    [Fact]
     public async Task Health_endpoints_respond()
     {
         Assert.Equal(HttpStatusCode.OK, (await _public.GetAsync("/health/live")).StatusCode);

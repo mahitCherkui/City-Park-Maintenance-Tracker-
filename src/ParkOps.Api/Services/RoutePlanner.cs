@@ -86,19 +86,7 @@ public sealed class RoutePlanner(
         return new CrewRouteDto(crew.Id, crew.Name, source, plan.TotalKm, plan.TotalMinutes, plan.LateCount, stops, deferred);
     }
 
-    /// <summary>Rough on-site time by job type, used for scheduling.</summary>
-    internal int ServiceMinutes(IssueCategory c) => c switch
-    {
-        IssueCategory.FallenTree => 120,
-        IssueCategory.BrokenPlayEquipment => 90,
-        IssueCategory.TrailDamage => 90,
-        IssueCategory.Irrigation => 60,
-        IssueCategory.Lighting => 45,
-        IssueCategory.Restroom => 45,
-        IssueCategory.Graffiti => 40,
-        IssueCategory.Litter => 15,
-        _ => _o.DefaultServiceMinutes
-    };
+    internal int ServiceMinutes(IssueCategory c) => JobEstimates.Minutes(c, _o.DefaultServiceMinutes);
 }
 
 /// <summary>

@@ -44,6 +44,12 @@ public static class StaffEndpoints
             .WithName("AssignCrew")
             .WithSummary("Assign a request to a crew equipped for the job.");
 
+        g.MapGet("/requests/{id:guid}/crew-suggestions", (Guid id, CrewRecommender recommender, CancellationToken ct) =>
+                recommender.SuggestAsync(id, ct))
+            .RequireAuthorization(SupervisorPolicy)
+            .WithName("SuggestCrews")
+            .WithSummary("Qualified crews ranked by proximity, spare capacity and route synergy.");
+
         g.MapGet("/crews", async (ParkOpsDbContext db, CancellationToken ct) =>
             {
                 var load = await db.ServiceRequests.AsNoTracking()
