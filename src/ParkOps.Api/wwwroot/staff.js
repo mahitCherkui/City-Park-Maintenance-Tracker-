@@ -31,6 +31,7 @@
     $("app").classList.remove("hidden");
     $("logout").classList.remove("hidden");
     $("who").textContent = `${me.name} (${me.role})`;
+    if (isSupervisor()) $("opsLink").classList.remove("hidden");
 
     const cats = await api.get("/api/categories");
     $("fCategory").innerHTML += cats.map(c => `<option value="${c}">${humanize(c)}</option>`).join("");
