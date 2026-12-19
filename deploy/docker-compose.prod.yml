@@ -39,6 +39,24 @@ services:
         limits:
           memory: 256m
 
+  notifier:
+    image: ${NOTIFIER_IMAGE:?NOTIFIER_IMAGE is required}
+    env_file: /opt/parkops/notifier.env
+    environment:
+      PARKOPS_API_URL: http://api:8080
+    depends_on:
+      - api
+    restart: always
+    logging:
+      driver: awslogs
+      options:
+        awslogs-group: /parkops/notifier
+        awslogs-create-group: "false"
+    deploy:
+      resources:
+        limits:
+          memory: 128m
+
   # One-shot jobs: `docker compose run --rm ops backup --bucket ...` (cron and deploy.sh).
   ops:
     image: ${OPS_IMAGE:?OPS_IMAGE is required}

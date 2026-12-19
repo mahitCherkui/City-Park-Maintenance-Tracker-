@@ -48,3 +48,11 @@ output "tableau_readers_group" {
 output "ops_dashboard_url" {
   value = "https://${var.region}.console.aws.amazon.com/cloudwatch/home?region=${var.region}#dashboards:name=${aws_cloudwatch_dashboard.ops.dashboard_name}"
 }
+
+output "ses_dkim_records" {
+  description = "CNAME records to publish so SES can send resident email from your domain."
+  value = var.notification_email_from == "" ? [] : [
+    for t in aws_sesv2_email_identity.notifications[0].dkim_signing_attributes[0].tokens :
+    "${t}._domainkey.${local.email_domain} CNAME ${t}.dkim.amazonses.com"
+  ]
+}

@@ -121,6 +121,22 @@ resource "random_password" "jwt" {
   special = false
 }
 
+resource "random_password" "notifier" {
+  length  = 48
+  special = false
+}
+
+resource "aws_ssm_parameter" "notifier_internal_token" {
+  name        = "${local.ssm_prefix}/notifier-internal-token"
+  description = "Shared secret between the API and the notifier for the internal outbox API"
+  type        = "SecureString"
+  value       = random_password.notifier.result
+
+  lifecycle {
+    ignore_changes = [value]
+  }
+}
+
 resource "aws_ssm_parameter" "jwt_signing_key" {
   name        = "${local.ssm_prefix}/jwt-signing-key"
   description = "HMAC key used to sign staff access tokens"

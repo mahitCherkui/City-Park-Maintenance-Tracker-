@@ -16,6 +16,13 @@ resource "aws_instance" "app" {
     backup_bucket    = aws_s3_bucket.backups.id
     reporting_bucket = aws_s3_bucket.reporting.id
     site_address     = var.site_address
+    notifier_settings = join("\n", compact([
+      local.notifications_live ? "NOTIFIER_SENDER=aws" : "NOTIFIER_SENDER=log",
+      var.notification_email_from != "" ? "NOTIFIER_EMAIL_FROM=${var.notification_email_from}" : "",
+      var.notification_email_from != "" ? "NOTIFIER_SES_CONFIGURATION_SET=${aws_sesv2_configuration_set.notifications[0].configuration_set_name}" : "",
+      var.notification_sms_enabled ? "NOTIFIER_SMS_ENABLED=true" : "",
+      "PUBLIC_BASE_URL=${local.public_base_url}",
+    ]))
   })
 
   metadata_options {

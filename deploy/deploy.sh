@@ -25,6 +25,7 @@ write_env() {
 API_IMAGE=$REGISTRY/parkops-api:$1
 DISPATCHER_IMAGE=$REGISTRY/parkops-dispatcher:$1
 OPS_IMAGE=$REGISTRY/parkops-ops:$1
+NOTIFIER_IMAGE=$REGISTRY/parkops-notifier:$1
 SITE_ADDRESS=$(cat "$APP_DIR/site-address" 2>/dev/null || echo ':80')
 ENV
 }
@@ -51,13 +52,22 @@ log "deploying $TAG (previous: ${PREVIOUS:-none})"
 # Secrets live in SSM Parameter Store, never in the image or the repo. Re-render each deploy
 # so rotations take effect on the next release.
 PREFIX="$(cat "$APP_DIR/ssm-prefix")"
+secret() { aws ssm get-parameter --region "$(region)" --with-decryption --name "$PREFIX/$1" --query Parameter.Value --output text; }
+NOTIFIER_TOKEN="$(secret notifier-internal-token)"
 umask 077
 {
-  echo "Jwt__SigningKey=$(aws ssm get-parameter --region "$(region)" --with-decryption --name "$PREFIX/jwt-signing-key" --query Parameter.Value --output text)"
+  echo "Jwt__SigningKey=$(secret jwt-signing-key)"
+  echo "Notifications__InternalToken=$NOTIFIER_TOKEN"
   echo "App__Version=$TAG"
   echo "App__Commit=$TAG"
 } > "$APP_DIR/api.env.new"
 mv "$APP_DIR/api.env.new" "$APP_DIR/api.env"
+# Non-secret notifier settings come from Terraform (notifier.settings); the token from SSM.
+{
+  cat "$APP_DIR/notifier.settings" 2>/dev/null || echo "NOTIFIER_SENDER=log"
+  echo "NOTIFIER_INTERNAL_TOKEN=$NOTIFIER_TOKEN"
+} > "$APP_DIR/notifier.env.new"
+mv "$APP_DIR/notifier.env.new" "$APP_DIR/notifier.env"
 umask 022
 
 aws ecr get-login-password --region "$(region)" | docker login --username AWS --password-stdin "$REGISTRY" >/dev/null

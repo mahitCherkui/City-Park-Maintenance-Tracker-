@@ -51,6 +51,24 @@ variable "alarm_email" {
   default     = ""
 }
 
+variable "notification_email_from" {
+  description = "Verified SES sender for resident emails, e.g. parks@example.org. Empty keeps the notifier in log-only mode for email."
+  type        = string
+  default     = ""
+}
+
+variable "notification_sms_enabled" {
+  description = "Send resident SMS through SNS. Requires an SNS SMS sandbox exit / origination setup in the account."
+  type        = bool
+  default     = false
+}
+
+variable "public_base_url" {
+  description = "Public URL residents use (links in notifications). Defaults to https://<site_address>."
+  type        = string
+  default     = ""
+}
+
 variable "backup_retention_days" {
   type    = number
   default = 35

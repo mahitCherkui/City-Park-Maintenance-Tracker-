@@ -27,6 +27,9 @@ echo "${ssm_prefix}"       > /opt/parkops/ssm-prefix
 echo "${backup_bucket}"    > /opt/parkops/backup-bucket
 echo "${reporting_bucket}" > /opt/parkops/reporting-bucket
 echo "${site_address}"     > /opt/parkops/site-address
+cat > /opt/parkops/notifier.settings <<'SETTINGS'
+${notifier_settings}
+SETTINGS
 
 # Nightly jobs run the Go ops tool (parkops-ops) from the currently deployed release.
 cat > /etc/cron.d/parkops <<'CRON'

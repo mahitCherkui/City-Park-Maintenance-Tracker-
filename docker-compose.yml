@@ -13,6 +13,7 @@ services:
       Dispatcher__BaseUrl: http://dispatcher:8081
       Jwt__SigningKey: ${JWT_SIGNING_KEY:-local-compose-signing-key-change-me-0123456789}
       Seed__StaffPassword: ${SEED_STAFF_PASSWORD:-ParkOps!Dev2026}
+      Notifications__InternalToken: ${NOTIFIER_INTERNAL_TOKEN:-local-compose-notifier-token-0123}
     volumes:
       - api-data:/data
     depends_on:
@@ -24,6 +25,20 @@ services:
     build:
       context: services/dispatcher
     image: ${DISPATCHER_IMAGE:-parkops-dispatcher:local}
+    restart: unless-stopped
+
+  # Delivers resident notifications. Logs messages instead of sending them unless NOTIFIER_SENDER=aws.
+  notifier:
+    build:
+      context: services/notifier
+    image: ${NOTIFIER_IMAGE:-parkops-notifier:local}
+    environment:
+      PARKOPS_API_URL: http://api:8080
+      NOTIFIER_INTERNAL_TOKEN: ${NOTIFIER_INTERNAL_TOKEN:-local-compose-notifier-token-0123}
+      NOTIFIER_SENDER: ${NOTIFIER_SENDER:-log}
+      PUBLIC_BASE_URL: http://localhost:8080
+    depends_on:
+      - api
     restart: unless-stopped
 
   caddy:
