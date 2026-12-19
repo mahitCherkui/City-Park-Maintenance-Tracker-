@@ -12,6 +12,8 @@ public class ParkOpsDbContext(DbContextOptions<ParkOpsDbContext> options) : DbCo
     public DbSet<RequestEvent> RequestEvents => Set<RequestEvent>();
     public DbSet<StaffUser> StaffUsers => Set<StaffUser>();
     public DbSet<MaintenanceSchedule> MaintenanceSchedules => Set<MaintenanceSchedule>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<RequestSubscriber> RequestSubscribers => Set<RequestSubscriber>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -86,6 +88,27 @@ public class ParkOpsDbContext(DbContextOptions<ParkOpsDbContext> options) : DbCo
             e.Property(m => m.Category).HasConversion<string>().HasMaxLength(32);
             e.HasOne(m => m.Park).WithMany().HasForeignKey(m => m.ParkId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(m => new { m.Active, m.NextDueUtc });
+        });
+
+        b.Entity<Notification>(e =>
+        {
+            e.Property(n => n.Channel).HasConversion<string>().HasMaxLength(8);
+            e.Property(n => n.Status).HasConversion<string>().HasMaxLength(10);
+            e.Property(n => n.Recipient).HasMaxLength(200).IsRequired();
+            e.Property(n => n.Template).HasMaxLength(40).IsRequired();
+            e.Property(n => n.PayloadJson).HasMaxLength(4000).IsRequired();
+            e.Property(n => n.ProviderMessageId).HasMaxLength(200);
+            e.Property(n => n.LastError).HasMaxLength(1000);
+            e.HasOne<ServiceRequest>().WithMany().HasForeignKey(n => n.ServiceRequestId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(n => new { n.Status, n.NextAttemptAtUtc }); // claim query
+        });
+
+        b.Entity<RequestSubscriber>(e =>
+        {
+            e.Property(s => s.Channel).HasConversion<string>().HasMaxLength(8);
+            e.Property(s => s.Recipient).HasMaxLength(200).IsRequired();
+            e.HasOne<ServiceRequest>().WithMany().HasForeignKey(s => s.ServiceRequestId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(s => new { s.ServiceRequestId, s.Recipient }).IsUnique();
         });
 
         b.Entity<StaffUser>(e =>

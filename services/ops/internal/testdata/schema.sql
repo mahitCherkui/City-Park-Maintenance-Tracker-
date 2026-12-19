@@ -197,3 +197,42 @@ COMMIT;
 INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
 VALUES ('20261219003113_AddPreventiveMaintenance', '10.0.16');
 
+BEGIN TRANSACTION;
+CREATE TABLE "Notifications" (
+    "Id" INTEGER NOT NULL CONSTRAINT "PK_Notifications" PRIMARY KEY AUTOINCREMENT,
+    "ServiceRequestId" TEXT NOT NULL,
+    "Channel" TEXT NOT NULL,
+    "Recipient" TEXT NOT NULL,
+    "Template" TEXT NOT NULL,
+    "PayloadJson" TEXT NOT NULL,
+    "Status" TEXT NOT NULL,
+    "Attempts" INTEGER NOT NULL,
+    "NextAttemptAtUtc" TEXT NOT NULL,
+    "LeaseExpiresAtUtc" TEXT NULL,
+    "CreatedAtUtc" TEXT NOT NULL,
+    "SentAtUtc" TEXT NULL,
+    "ProviderMessageId" TEXT NULL,
+    "LastError" TEXT NULL,
+    CONSTRAINT "FK_Notifications_ServiceRequests_ServiceRequestId" FOREIGN KEY ("ServiceRequestId") REFERENCES "ServiceRequests" ("Id") ON DELETE CASCADE
+);
+
+CREATE TABLE "RequestSubscribers" (
+    "Id" INTEGER NOT NULL CONSTRAINT "PK_RequestSubscribers" PRIMARY KEY AUTOINCREMENT,
+    "ServiceRequestId" TEXT NOT NULL,
+    "Channel" TEXT NOT NULL,
+    "Recipient" TEXT NOT NULL,
+    "CreatedAtUtc" TEXT NOT NULL,
+    CONSTRAINT "FK_RequestSubscribers_ServiceRequests_ServiceRequestId" FOREIGN KEY ("ServiceRequestId") REFERENCES "ServiceRequests" ("Id") ON DELETE CASCADE
+);
+
+CREATE INDEX "IX_Notifications_ServiceRequestId" ON "Notifications" ("ServiceRequestId");
+
+CREATE INDEX "IX_Notifications_Status_NextAttemptAtUtc" ON "Notifications" ("Status", "NextAttemptAtUtc");
+
+CREATE UNIQUE INDEX "IX_RequestSubscribers_ServiceRequestId_Recipient" ON "RequestSubscribers" ("ServiceRequestId", "Recipient");
+
+INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+VALUES ('20261219004126_AddNotificationOutbox', '10.0.16');
+
+COMMIT;
+

@@ -41,8 +41,9 @@ public sealed class RequestService(
                 Note = $"Additional report #{existing.ReportCount}",
                 AtUtc = now
             });
-            await db.SaveChangesAsync(ct);
             await db.Entry(existing).Reference(r => r.Park).LoadAsync(ct);
+            NotificationOutbox.Subscribe(db, existing, dto.ReporterContact, existing.Park?.Name, merged: true, now);
+            await db.SaveChangesAsync(ct);
 
             logger.LogInformation("Merged report into {TrackingCode} (now {Count} reports)", existing.TrackingCode, existing.ReportCount);
             return new SubmitResultDto(existing.TrackingCode, existing.Status, true, existing.Park?.Name, existing.SlaDueAtUtc);
@@ -71,10 +72,10 @@ public sealed class RequestService(
             AtUtc = now
         });
 
-        db.ServiceRequests.Add(request);
-        await db.SaveChangesAsync(ct);
-
         var parkName = parkId is null ? null : await db.Parks.Where(p => p.Id == parkId).Select(p => p.Name).FirstOrDefaultAsync(ct);
+        db.ServiceRequests.Add(request);
+        NotificationOutbox.Subscribe(db, request, request.ReporterContact, parkName, merged: false, now);
+        await db.SaveChangesAsync(ct);
         logger.LogInformation("New {Category} request {TrackingCode} in {Park}, priority {Priority}",
             request.Category, request.TrackingCode, parkName ?? "(outside park boundaries)", request.PriorityScore);
 
@@ -188,6 +189,7 @@ public sealed class RequestService(
         }
         if (to == RequestStatus.Triaged && from == RequestStatus.Assigned) r.AssignedCrewId = null;
 
+        await NotificationOutbox.EnqueueStatusChangeAsync(db, r, to, Now, ct);
         r.Events.Add(new RequestEvent
         {
             Type = RequestEventTypes.StatusChanged,
@@ -217,6 +219,7 @@ public sealed class RequestService(
         r.AssignedCrew = crew;
         if (r.Status is RequestStatus.Submitted or RequestStatus.Triaged) r.Status = RequestStatus.Assigned;
 
+        if (from != r.Status) await NotificationOutbox.EnqueueStatusChangeAsync(db, r, r.Status, Now, ct);
         r.Events.Add(new RequestEvent
         {
             Type = RequestEventTypes.Assigned,
