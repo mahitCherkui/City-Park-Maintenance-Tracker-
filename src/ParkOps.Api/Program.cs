@@ -147,8 +147,7 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<ParkOpsDbContext>();
-    await db.Database.EnsureCreatedAsync();
-    await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;");
+    await DatabaseInitializer.MigrateAsync(db, app.Logger);
     await DbSeeder.SeedAsync(db, app.Configuration, app.Logger);
 }
 
