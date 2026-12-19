@@ -62,6 +62,14 @@ jobs:
           build-args: VERSION=${{ steps.meta.outputs.tag }}
           provenance: false
           cache-from: type=gha,scope=dispatcher
+      - uses: docker/build-push-action@v6
+        with:
+          context: services/ops
+          push: true
+          tags: ${{ vars.ECR_REGISTRY }}/parkops-ops:${{ steps.meta.outputs.tag }}
+          build-args: VERSION=${{ steps.meta.outputs.tag }}
+          provenance: false
+          cache-from: type=gha,scope=ops
 
   deploy:
     name: Deploy to EC2

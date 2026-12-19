@@ -1,6 +1,6 @@
 # Reporting lake for Tableau.
 #
-#   EC2 nightly export (deploy/export-reporting.sh)
+#   EC2 nightly export (parkops-ops export, services/ops)
 #     -> s3://<reporting>/<table>/dt=YYYY-MM-DD/*.json.gz
 #     -> Glue Data Catalog tables (partition projection: no crawlers, no MSCK REPAIR)
 #     -> Athena workgroup (cost-capped)
@@ -21,6 +21,7 @@ locals {
         { name = "tracking_code", type = "string" },
         { name = "category", type = "string" },
         { name = "status", type = "string" },
+        { name = "source", type = "string" },
         { name = "is_open", type = "boolean" },
         { name = "is_safety_hazard", type = "boolean" },
         { name = "priority_score", type = "int" },

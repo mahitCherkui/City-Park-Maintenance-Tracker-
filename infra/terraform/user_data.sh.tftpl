@@ -28,9 +28,11 @@ echo "${backup_bucket}"    > /opt/parkops/backup-bucket
 echo "${reporting_bucket}" > /opt/parkops/reporting-bucket
 echo "${site_address}"     > /opt/parkops/site-address
 
+# Nightly jobs run the Go ops tool (parkops-ops) from the currently deployed release.
 cat > /etc/cron.d/parkops <<'CRON'
 SHELL=/bin/bash
 PATH=/usr/local/bin:/usr/bin:/bin
-15 2 * * * root /opt/parkops/backup.sh nightly >> /var/log/parkops-backup.log 2>&1
-45 2 * * * root /opt/parkops/export-reporting.sh >> /var/log/parkops-reporting.log 2>&1
+OPS=docker compose --project-directory /opt/parkops -f /opt/parkops/docker-compose.prod.yml --profile ops run --rm ops
+15 2 * * * root $OPS backup --bucket "$(cat /opt/parkops/backup-bucket)" --label nightly
+45 2 * * * root $OPS export --bucket "$(cat /opt/parkops/reporting-bucket)"
 CRON

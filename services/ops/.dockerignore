@@ -1,0 +1,10 @@
+**/bin
+**/obj
+**/*.db*
+**/TestResults
+.git
+.github
+infra
+docs
+tests
+**/.terraform

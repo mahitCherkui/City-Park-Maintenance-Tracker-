@@ -19,10 +19,19 @@ log() { echo "[deploy $(date -u +%H:%M:%S)] $*"; }
 
 region() { curl -fsS -H "X-aws-ec2-metadata-token: $(curl -fsS -X PUT http://169.254.169.254/latest/api/token -H 'X-aws-ec2-metadata-token-ttl-seconds: 60')" http://169.254.169.254/latest/meta-data/placement/region; }
 
+# Image tags are written to .env so cron jobs (`docker compose run ops ...`) use the deployed release.
+write_env() {
+  cat > "$APP_DIR/.env" <<ENV
+API_IMAGE=$REGISTRY/parkops-api:$1
+DISPATCHER_IMAGE=$REGISTRY/parkops-dispatcher:$1
+OPS_IMAGE=$REGISTRY/parkops-ops:$1
+SITE_ADDRESS=$(cat "$APP_DIR/site-address" 2>/dev/null || echo ':80')
+ENV
+}
+
 compose() {
-  API_IMAGE="$REGISTRY/parkops-api:$1" DISPATCHER_IMAGE="$REGISTRY/parkops-dispatcher:$1" \
-  SITE_ADDRESS="$(cat "$APP_DIR/site-address" 2>/dev/null || echo ':80')" \
-    docker compose -f "$APP_DIR/docker-compose.prod.yml" "${@:2}"
+  write_env "$1"
+  docker compose --project-directory "$APP_DIR" -f "$APP_DIR/docker-compose.prod.yml" "${@:2}"
 }
 
 healthy() {
@@ -53,9 +62,14 @@ umask 022
 
 aws ecr get-login-password --region "$(region)" | docker login --username AWS --password-stdin "$REGISTRY" >/dev/null
 
-"$APP_DIR/backup.sh" "pre-deploy-$TAG" || log "WARNING: pre-deploy backup failed; continuing"
-
 compose "$TAG" pull --quiet
+compose "$TAG" --profile ops pull --quiet ops
+
+# Back up with the Go ops tool from the release being deployed (verified, gzip, S3).
+if [[ -f "$APP_DIR/data/parkops.db" ]]; then
+  compose "$TAG" run --rm ops backup --bucket "$(cat "$APP_DIR/backup-bucket")" --label "pre-deploy-$TAG" \
+    || log "WARNING: pre-deploy backup failed; continuing"
+fi
 compose "$TAG" up -d --remove-orphans
 
 if healthy; then

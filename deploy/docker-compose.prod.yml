@@ -39,6 +39,18 @@ services:
         limits:
           memory: 256m
 
+  # One-shot jobs: `docker compose run --rm ops backup --bucket ...` (cron and deploy.sh).
+  ops:
+    image: ${OPS_IMAGE:?OPS_IMAGE is required}
+    profiles: ["ops"]
+    volumes:
+      - /opt/parkops/data:/data
+    logging:
+      driver: awslogs
+      options:
+        awslogs-group: /parkops/ops
+        awslogs-create-group: "false"
+
   caddy:
     image: caddy:2.10-alpine
     ports:

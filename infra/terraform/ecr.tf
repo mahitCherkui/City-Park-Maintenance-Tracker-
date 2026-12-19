@@ -1,5 +1,5 @@
 resource "aws_ecr_repository" "app" {
-  for_each             = toset(["parkops-api", "parkops-dispatcher"])
+  for_each             = toset(["parkops-api", "parkops-dispatcher", "parkops-ops"])
   name                 = each.key
   image_tag_mutability = "IMMUTABLE"
   force_delete         = false

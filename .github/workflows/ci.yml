@@ -34,6 +34,12 @@ jobs:
           --results-directory TestResults
       - name: Model and migrations are in sync
         run: dotnet tool restore && dotnet ef migrations has-pending-model-changes --project src/ParkOps.Api --no-build --configuration Release
+      - name: Go ops test schema matches EF Core migrations
+        run: |
+          dotnet ef migrations script --project src/ParkOps.Api --no-build --configuration Release --output /tmp/schema.sql
+          sed -i '1s/^\xEF\xBB\xBF//' /tmp/schema.sql
+          diff -u services/ops/internal/testdata/schema.sql /tmp/schema.sql \
+            || (echo "::error::Regenerate services/ops/internal/testdata/schema.sql (see services/ops/README.md)" && exit 1)
       - name: Vulnerable package audit
         run: dotnet list package --vulnerable --include-transitive 2>&1 | tee audit.txt && ! grep -q "has the following vulnerable packages" audit.txt
       - uses: actions/upload-artifact@v4
@@ -42,19 +48,23 @@ jobs:
           name: dotnet-test-results
           path: TestResults
 
-  dispatcher:
-    name: Go dispatcher
+  go:
+    name: Go ${{ matrix.module }}
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [dispatcher, ops]
     defaults:
       run:
-        working-directory: services/dispatcher
+        working-directory: services/${{ matrix.module }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version: "1.27.x"
           check-latest: true # always the newest patch release, so stdlib CVEs are fixed
-          cache-dependency-path: services/dispatcher/go.mod
+          cache-dependency-path: services/${{ matrix.module }}/go.sum
       - name: gofmt
         run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
       - run: go vet ./...
@@ -89,7 +99,7 @@ jobs:
   images:
     name: Container images
     runs-on: ubuntu-24.04
-    needs: [api, dispatcher]
+    needs: [api, go]
     steps:
       - uses: actions/checkout@v4
       - uses: docker/setup-buildx-action@v3
@@ -112,6 +122,14 @@ jobs:
           tags: parkops-dispatcher:ci
           cache-from: type=gha,scope=dispatcher
           cache-to: type=gha,mode=max,scope=dispatcher
+      - name: Build ops image
+        uses: docker/build-push-action@v6
+        with:
+          context: services/ops
+          push: false
+          tags: parkops-ops:ci
+          cache-from: type=gha,scope=ops
+          cache-to: type=gha,mode=max,scope=ops
       - name: End-to-end smoke test (compose)
         env:
           API_IMAGE: parkops-api:ci

@@ -1,5 +1,5 @@
 resource "aws_cloudwatch_log_group" "app" {
-  for_each          = toset(["api", "dispatcher", "caddy"])
+  for_each          = toset(["api", "dispatcher", "caddy", "ops"])
   name              = "/parkops/${each.key}"
   retention_in_days = var.log_retention_days
 }
