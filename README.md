@@ -99,6 +99,7 @@ and the OpenAPI document is at `/openapi/v1.json`.
 | POST | `/api/auth/token` | staff | Exchange credentials for a JWT |
 | GET | `/api/staff/requests` | staff | Prioritized, filterable work queue |
 | POST | `/api/staff/requests/{id}/status` | staff | Lifecycle transitions (optimistic concurrency) |
+| GET | `/api/staff/requests/{id}/crew-suggestions` | supervisor | Qualified crews ranked by distance, load, synergy |
 | POST | `/api/staff/requests/{id}/assign` | supervisor | Assign a qualified crew |
 | GET | `/api/staff/requests/{id}/history` | staff | Audit trail |
 | GET | `/api/staff/crews/{id}/route` | crew / supervisor | Optimized day plan (Go), with fallback |
@@ -109,7 +110,7 @@ and the OpenAPI document is at `/openapi/v1.json`.
 ## Testing
 
 ```bash
-dotnet test                                   # 44 unit + integration tests
+dotnet test                                   # 50 unit + integration tests
 cd services/dispatcher && go test -race ./... # routing, clustering, HTTP, metrics
 go test -bench . ./internal/...               # optimizer and DBSCAN benchmarks
 ```

@@ -10,12 +10,12 @@ Ideas ranked by value to the parks department. Checked items are done.
 - [x] Web UI for residents and staff
 - [x] Docker, Terraform (EC2/ECR/S3/IAM/OIDC/CloudWatch), CI/CD with rollback
 - [x] Tableau reporting lake (S3 → Glue → Athena)
+- [x] Crew auto-suggest ranked by proximity, spare capacity and route synergy
 
 ## Next
 - [ ] Photo attachments on reports (pre-signed S3 uploads, image size limits, EXIF stripping)
 - [ ] Resident notifications on status change (SES e-mail / SNS SMS) using the stored contact
 - [ ] EF Core migrations instead of `EnsureCreated`, with a migration step in deploy
-- [ ] Multi-crew assignment: auto-suggest the best crew by skills, load and distance
 - [ ] Preventive maintenance schedules (recurring work orders per asset)
 - [ ] Asset registry (benches, lights, play structures) with failure history
 - [ ] OpenTelemetry traces across API → dispatcher
