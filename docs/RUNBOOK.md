@@ -119,7 +119,33 @@ sudo docker compose -f /opt/parkops/docker-compose.prod.yml exec api \
 
 Rotate the shared token like the JWT key (§5) using `notifier-internal-token`; the next deploy updates both services together.
 
-## 9. Escalation
+## 9. Capacity and load testing
+
+`services/ops/cmd/parkops-load` replays a storm-morning burst (fallen trees and trail damage
+clustered around park hotspots, plus tracking lookups and park listings) at a fixed arrival rate:
+
+```bash
+cd services/ops
+go run ./cmd/parkops-load --url http://localhost:8080 --rate 100 --duration 60s --p99 500ms
+```
+
+Baseline on a laptop (Release build, SQLite WAL, submission rate limit raised for the test):
+
+| Rate | Errors | Submit p99 | Lookup p99 | Notes |
+|---|---|---|---|---|
+| 100 req/s | 0 | 9 ms | 2 ms | |
+| 500 req/s | 0 | 1 ms | 1 ms | |
+| 2,000 req/s | 0 | 304 ms | 59 ms | ~30% of reports merged as duplicates; <0.2% arrivals shed by the client cap |
+
+A real storm morning is a few hundred reports an hour, so one host has more than 100× headroom.
+The per-IP limit (10 submissions/min) is the binding constraint for a single client, by design.
+Re-run before changing the data layer; CI runs a 20 s smoke version on every build.
+
+The load test found that simultaneous reports of the same problem could race on the merged
+request's concurrency stamp and reject a resident's report with 409. Submissions now retry from
+a clean state; `Simultaneous_reports_of_the_same_issue_all_succeed_and_merge` guards it.
+
+## 10. Escalation
 
 Parks IT on-call → platform owner. Safety-critical backlog (open hazards past SLA) is visible in
 the staff console KPI tiles and must be phoned to the Parks Operations duty supervisor.
