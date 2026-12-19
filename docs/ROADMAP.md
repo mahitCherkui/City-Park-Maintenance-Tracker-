@@ -15,6 +15,7 @@ Ideas ranked by value to the parks department. Checked items are done.
 - [x] Preventive maintenance schedules
 - [x] Go ops CLI replacing Bash backup/export scripts
 - [x] Resident notifications (C# outbox + Go notifier, SES/SNS)
+- [x] Blazor WebAssembly operations dashboard for supervisors
 
 ## Next
 - [ ] Photo attachments on reports (pre-signed S3 uploads, image size limits, EXIF stripping)

@@ -66,7 +66,7 @@ More detail in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 | Notifications | Transactional outbox in C# + Go notifier: lease-based claiming, retries with backoff, SES email / SNS SMS, AWS SDK for Go v2 |
 | Ops tooling | Go CLI `parkops-ops`: pure-Go SQLite snapshots, verified backups/restores, Tableau exports, AWS SDK for Go v2 |
 | Resilience | `Microsoft.Extensions.Http.Resilience` (timeouts, retries with jitter, circuit breaker) + local greedy fallback planner |
-| Web UI | Vanilla HTML/JS + Leaflet, served by the API (no build step) |
+| Web UI | Resident page and crew work queue in vanilla HTML/JS + Leaflet; supervisor operations dashboard in **Blazor WebAssembly** (C#), all served by the API |
 | Containers | Multi-stage Dockerfiles, non-root .NET image, distroless Go image, Caddy edge |
 | Infrastructure | Terraform: VPC, EC2 (IMDSv2, SSM-only), EIP, ECR, S3, IAM, GitHub OIDC, DLM snapshots, CloudWatch, Route 53 health check, Glue, Athena |
 | CI/CD | GitHub Actions: tests, vuln audits (NuGet, govulncheck, Trivy), Terraform validate, compose smoke test, OIDC deploy via SSM with health-gated rollback |
@@ -80,8 +80,9 @@ More detail in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 docker compose up --build
 ```
 
-Then open <http://localhost:8080> (resident page) and <http://localhost:8080/staff.html>
-(staff console; dev accounts `supervisor` / `tech`, password in `docker-compose.yml`).
+Then open <http://localhost:8080> (resident page), <http://localhost:8080/staff.html>
+(work queue) and <http://localhost:8080/ops/> (supervisor dashboard). Dev accounts are
+`supervisor` / `tech`, password in `docker-compose.yml`; one sign-in covers both staff apps.
 
 **Without Docker** (needs .NET 10 SDK and Go 1.23+):
 
@@ -122,7 +123,7 @@ and the OpenAPI document is at `/openapi/v1.json`.
 ## Testing
 
 ```bash
-dotnet test                                   # 69 unit + integration tests
+dotnet test                                   # 73 unit + integration tests
 cd services/dispatcher && go test -race ./... # routing, clustering, HTTP, metrics
 cd services/ops && go test -race ./...        # backups, restores, exports vs. the real EF schema
 cd services/notifier && go test -race ./...   # templates, senders, retry/dedup worker
@@ -148,7 +149,8 @@ What's next: [docs/ROADMAP.md](docs/ROADMAP.md)
 ## Repository layout
 
 ```
-src/ParkOps.Api/          ASP.NET Core API, EF Core model, web UI (wwwroot)
+src/ParkOps.Api/          ASP.NET Core API, EF Core model, resident page and work queue (wwwroot)
+src/ParkOps.Ops/          Blazor WebAssembly supervisor dashboard, hosted by the API at /ops/
 tests/ParkOps.Api.Tests/  xUnit unit + integration tests
 services/dispatcher/      Go route optimizer and hotspot service
 services/ops/             Go CLI: backups, restores, Tableau exports

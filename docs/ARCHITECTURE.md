@@ -14,6 +14,7 @@
 | Component | Responsibility | Why this shape |
 |---|---|---|
 | **ParkOps API** (C#/.NET 10) | Intake, geofencing, duplicate merge, priority/SLA, workflow, auth, analytics, UI hosting | One deployable for all transactional logic keeps consistency simple |
+| **Operations dashboard** (Blazor WebAssembly) | Supervisor view: SLA overview, preventive schedules, notification health | Runs in the browser and calls the same staff API as every other client, so it adds no server-side state; static files hosted by the API |
 | **Dispatcher** (Go) | Crew route optimization, DBSCAN hotspots | CPU-bound, stateless, independently scalable; Go gives tight loops and a 10 MB distroless image |
 | **SQLite (WAL)** | System of record | Single-writer workload of this size fits comfortably; zero ops; online `.backup` + EBS snapshots |
 | **Caddy** | TLS (ACME), security headers, compression, hides internal routes | Automatic certificates without a load balancer |
