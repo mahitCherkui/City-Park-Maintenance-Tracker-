@@ -40,6 +40,8 @@ type ServiceRequest struct {
 	ParkName       *string  `json:"park_name"`
 	District       *string  `json:"district"`
 	CrewName       *string  `json:"crew_name"`
+	AssetTag       *string  `json:"asset_tag"`
+	AssetKind      *string  `json:"asset_kind"`
 	CreatedAtUTC   string   `json:"created_at_utc"`
 	SLADueAtUTC    string   `json:"sla_due_at_utc"`
 	ResolvedAtUTC  *string  `json:"resolved_at_utc"`
@@ -117,11 +119,12 @@ func ServiceRequests(ctx context.Context, db *sql.DB) ([]ServiceRequest, error) 
 	rows, err := db.QueryContext(ctx, `
 		SELECT r.TrackingCode, r.Category, r.Status, COALESCE(r.Source, 'Resident'), r.IsSafetyHazard,
 		       r.PriorityScore, r.ReportCount, r.Latitude, r.Longitude,
-		       p.Name, p.District, c.Name,
+		       p.Name, p.District, c.Name, a.Tag, a.Kind,
 		       r.CreatedAtUtc, r.SlaDueAtUtc, r.ResolvedAtUtc, r.SlaBreached
 		FROM ServiceRequests r
 		LEFT JOIN Parks p ON p.Id = r.ParkId
 		LEFT JOIN Crews c ON c.Id = r.AssignedCrewId
+		LEFT JOIN Assets a ON a.Id = r.AssetId
 		WHERE r.DuplicateOfId IS NULL
 		ORDER BY r.CreatedAtUtc`)
 	if err != nil {
@@ -134,18 +137,20 @@ func ServiceRequests(ctx context.Context, db *sql.DB) ([]ServiceRequest, error) 
 		var (
 			r                    ServiceRequest
 			park, district, crew sql.NullString
+			assetTag, assetKind  sql.NullString
 			created, due         string
 			resolved             sql.NullString
 			hazard, breached     int64
 		)
 		if err := rows.Scan(&r.TrackingCode, &r.Category, &r.Status, &r.Source, &hazard, &r.PriorityScore, &r.ReportCount,
-			&r.Latitude, &r.Longitude, &park, &district, &crew, &created, &due, &resolved, &breached); err != nil {
+			&r.Latitude, &r.Longitude, &park, &district, &crew, &assetTag, &assetKind, &created, &due, &resolved, &breached); err != nil {
 			return nil, err
 		}
 		r.IsOpen = openStatuses[r.Status]
 		r.IsSafetyHazard = hazard != 0
 		r.SLABreached = breached != 0
 		r.ParkName, r.District, r.CrewName = nullable(park), nullable(district), nullable(crew)
+		r.AssetTag, r.AssetKind = nullable(assetTag), nullable(assetKind)
 
 		createdAt, err := ParseTime(created)
 		if err != nil {

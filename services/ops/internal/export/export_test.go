@@ -63,11 +63,15 @@ func TestExportProducesTypedPIIFreeRows(t *testing.T) {
 	}
 
 	open := byCode["PK-OPEN0001"]
+	if open["asset_tag"] != nil {
+		t.Fatalf("unlinked request should have null asset_tag: %v", open["asset_tag"])
+	}
 	if open["is_open"] != true || open["is_safety_hazard"] != true || open["resolved_at_utc"] != nil || open["met_sla"] != nil {
 		t.Fatalf("open row wrong: %v", open)
 	}
 	met := byCode["PK-MET00002"]
-	if met["met_sla"] != true || met["hours_to_resolve"] != 26.5 || met["crew_name"] != "Facilities" {
+	if met["met_sla"] != true || met["hours_to_resolve"] != 26.5 || met["crew_name"] != "Facilities" ||
+		met["asset_tag"] != "RP-L01" || met["asset_kind"] != "LightPole" {
 		t.Fatalf("met row wrong: %v", met)
 	}
 	if met["created_at_utc"] != "2026-06-01 08:00:00" {

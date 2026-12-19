@@ -39,6 +39,7 @@ func Seed(t *testing.T, db *sql.DB) {
 	t.Helper()
 	stmts := []string{
 		`INSERT INTO Parks (Id, Name, District, AreaAcres, BoundaryJson) VALUES (1, 'Riverside Park', 'Downtown', 52.4, '[]')`,
+		`INSERT INTO Assets (Id, ParkId, Kind, Tag, Name, Latitude, Longitude, Active) VALUES (1, 1, 'LightPole', 'RP-L01', 'Path light', 40.01, -105.27, 1)`,
 		`INSERT INTO Crews (Id, Name, SkillsCsv, DepotLatitude, DepotLongitude, ShiftMinutes, Active) VALUES (1, 'Facilities', 'Lighting', 40.0, -105.0, 480, 1)`,
 		req("11111111-0000-0000-0000-000000000001", "PK-OPEN0001", "BrokenPlayEquipment", "Submitted", 1, "NULL", "2026-06-01 08:00:00", "2026-06-01 12:00:00", "NULL", 0, "'parent@example.com'", "NULL"),
 		req("11111111-0000-0000-0000-000000000002", "PK-MET00002", "Lighting", "Closed", 0, "1", "2026-06-01 08:00:00.1234567", "2026-06-04 08:00:00", "'2026-06-02 10:30:00'", 0, "NULL", "NULL"),
@@ -49,6 +50,7 @@ func Seed(t *testing.T, db *sql.DB) {
 			('11111111-0000-0000-0000-000000000002', 'assigned', 'Submitted', 'Assigned', 'jdoe', 'Assigned to Facilities', '2026-06-01 09:00:00'),
 			('11111111-0000-0000-0000-000000000003', 'sla_breached', NULL, NULL, 'system', NULL, '2026-06-04 08:05:00')`,
 	}
+	stmts = append(stmts, `UPDATE ServiceRequests SET AssetId = 1 WHERE TrackingCode IN ('PK-MET00002', 'PK-LATE0003')`)
 	for _, s := range stmts {
 		if _, err := db.Exec(s); err != nil {
 			t.Fatalf("seed: %v\n%s", err, s)

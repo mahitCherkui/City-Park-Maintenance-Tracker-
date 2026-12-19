@@ -31,6 +31,8 @@ locals {
         { name = "park_name", type = "string" },
         { name = "district", type = "string" },
         { name = "crew_name", type = "string" },
+        { name = "asset_tag", type = "string" },
+        { name = "asset_kind", type = "string" },
         { name = "created_at_utc", type = "timestamp" },
         { name = "sla_due_at_utc", type = "timestamp" },
         { name = "resolved_at_utc", type = "timestamp" },

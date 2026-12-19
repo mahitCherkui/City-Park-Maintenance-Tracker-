@@ -45,3 +45,26 @@ SELECT tracking_code, to_status AS stage, at_utc AS entered_at, next_at AS left_
        date_diff('minute', at_utc, next_at) / 60.0 AS hours_in_stage
 FROM ordered
 WHERE next_at IS NOT NULL;
+
+-- Asset reliability: failures per asset over the last year, for repair-vs-replace decisions.
+-- A failure is a resident report (not preventive work) that wasn't rejected.
+CREATE OR REPLACE VIEW asset_failures AS
+SELECT
+  asset_tag,
+  asset_kind,
+  park_name,
+  district,
+  count(*)                                                                  AS failures_365d,
+  count_if(created_at_utc >= current_timestamp - INTERVAL '180' DAY)        AS failures_180d,
+  count_if(is_open)                                                         AS open_now,
+  max(created_at_utc)                                                       AS last_failure_at,
+  date_diff('day', min(created_at_utc), max(created_at_utc)) * 1.0
+    / nullif(count(*) - 1, 0)                                               AS mean_days_between_failures,
+  avg(hours_to_resolve)                                                     AS avg_hours_to_resolve,
+  count_if(created_at_utc >= current_timestamp - INTERVAL '180' DAY) >= 3   AS replacement_candidate
+FROM service_requests_current
+WHERE asset_tag IS NOT NULL
+  AND source = 'Resident'
+  AND status <> 'Rejected'
+  AND created_at_utc >= current_timestamp - INTERVAL '365' DAY
+GROUP BY 1, 2, 3, 4;

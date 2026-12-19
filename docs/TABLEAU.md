@@ -32,7 +32,8 @@ past day is just `WHERE dt = that_day`.
    | Catalog / Database | `AwsDataCatalog` / `terraform output glue_database` |
 4. Run [`reporting/athena_views.sql`](../reporting/athena_views.sql) once in the Athena console and
    build dashboards on the views (`service_requests_current`, `backlog_daily`, `resolutions`,
-   `stage_durations`) rather than the raw tables.
+   `stage_durations`, `asset_failures`) rather than the raw tables. `asset_failures` drives a
+   repair-vs-replace view: assets with 3+ failures in 180 days are flagged.
 5. For Tableau Cloud, publish the data source with an **extract refreshed daily at 04:00 UTC**
    (after the 02:45 export). Extracts keep dashboards fast and Athena costs near zero.
 
@@ -55,6 +56,7 @@ file** connector (works in Tableau Public too) and relate `request_events.json` 
 | tracking_code | string | Public reference, e.g. `PK-7K3M9Q2X`. Join key. |
 | category | string | `FallenTree`, `BrokenPlayEquipment`, `Lighting`, … |
 | status | string | `Submitted` → `Triaged` → `Assigned` → `InProgress` → `Resolved` → `Closed` (or `Rejected`) |
+| asset_tag / asset_kind | string | Asset the report was linked to (e.g. `RP-L01`, `LightPole`), null if none. Use for repeat-failure views |
 | source | string | `Resident` report or `Preventive` scheduled maintenance |
 | is_open | boolean | Submitted/Triaged/Assigned/InProgress |
 | is_safety_hazard | boolean | Resident or staff flagged a hazard (SLA capped at 4h) |
